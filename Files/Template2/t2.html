@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قالب 2 - Z Net</title>
+    <style>
+        :root {
+            --primary: #103545;
+            --secondary: #2995bc;
+            --accent: #e0dfe5;
+            --light: #ffffff;
+            --dark: #0a1e29;
+            --success: #27ae60;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Tajawal', -apple-system, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #e0dfe5 0%, #c8d6e5 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        /* إطار الموبايل */
+        .mobile-frame {
+            width: 375px;
+            height: 667px;
+            background: white;
+            border-radius: 35px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 
+                0 25px 50px rgba(16, 53, 69, 0.2),
+                inset 0 0 0 2px rgba(255,255,255,0.8);
+            background: #ffffff;
+        }
+        
+        /* شريط الحالة */
+        .status-bar {
+            height: 44px;
+            background: var(--light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            color: var(--primary);
+            font-size: 13px;
+            font-weight: 500;
+            border-bottom: 1px solid rgba(224, 223, 229, 0.5);
+        }
+        
+        /* شريط التنقل السفلي */
+        .bottom-nav {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: white;
+            display: flex;
+            justify-content: space-around;
+            padding: 12px 0;
+            border-top: 1px solid var(--accent);
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #999;
+            font-size: 11px;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-item.active {
+            color: var(--secondary);
+        }
+        
+        .nav-icon {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+        
+        /* محتوى التطبيق */
+        .app-content {
+            padding: 20px;
+            overflow-y: auto;
+            height: calc(100% - 44px - 60px);
+        }
+        
+        /* بطاقات متقدمة */
+        .advanced-cards {
+            display: grid;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .adv-card {
+            background: linear-gradient(135deg, var(--light) 0%, #f8f9fa 100%);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(41, 149, 188, 0.1);
+            box-shadow: 0 4px 12px rgba(16, 53, 69, 0.05);
+        }
+        
+        .adv-card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .adv-card-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--secondary), #1e7a9c);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            margin-left: 12px;
+        }
+        
+        /* أزرار حديثة */
+        .modern-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .m-btn {
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .m-btn-primary {
+            background: linear-gradient(135deg, var(--secondary), #1e7a9c);
+            color: white;
+            box-shadow: 0 4px 12px rgba(41, 149, 188, 0.3);
+        }
+        
+        .m-btn-secondary {
+            background: var(--accent);
+            color: var(--primary);
+        }
+        
+        .m-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        /* حقول إدخال حديثة */
+        .modern-input {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid transparent;
+            border-radius: 12px;
+            font-size: 15px;
+            background: #f8f9fa;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+        
+        .modern-input:focus {
+            outline: none;
+            border-color: var(--secondary);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(41, 149, 188, 0.1);
+        }
+        
+        /* قائمة حديثة */
+        .modern-list {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 20px 0;
+            border: 1px solid var(--accent);
+        }
+        
+        .list-item {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            border-bottom: 1px solid var(--accent);
+            transition: background 0.3s ease;
+        }
+        
+        .list-item:last-child {
+            border-bottom: none;
+        }
+        
+        .list-item:hover {
+            background: #f8f9fa;
+        }
+        
+        .list-icon {
+            width: 36px;
+            height: 36px;
+            background: rgba(41, 149, 188, 0.1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--secondary);
+            margin-left: 12px;
+        }
+        
+        /* راديو وخيارات */
+        .radio-group {
+            margin: 20px 0;
+        }
+        
+        .radio-option {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        
+        .radio-check {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--accent);
+            border-radius: 50%;
+            margin-left: 12px;
+            position: relative;
+        }
+        
+        .radio-option.selected .radio-check::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: var(--secondary);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        /* تقدم وشريط */
+        .progress-section {
+            margin: 20px 0;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: var(--accent);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--secondary), #1e7a9c);
+            width: 65%;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="mobile-frame">
+        <!-- شريط الحالة -->
+        <div class="status-bar">
+            <div>Z Net</div>
+            <div>10:30</div>
+        </div>
+        
+        <!-- محتوى التطبيق -->
+        <div class="app-content">
+            <!-- بطاقات متقدمة -->
+            <div class="advanced-cards">
+                <div class="adv-card">
+                    <div class="adv-card-header">
+                        <div class="adv-card-icon">📊</div>
+                        <div>
+                            <div style="font-weight: 600; color: var(--primary);">قالب حديث</div>
+                            <div style="font-size: 13px; color: var(--secondary);">مكونات متطورة</div>
+                        </div>
+                    </div>
+                    <div style="color: #666; font-size: 14px; line-height: 1.5;">
+                        تصميم حديث مع تدرجات وظلال وإيقونات معبرة
+                    </div>
+                </div>
+            </div>
+            
+            <!-- أزرار حديثة -->
+            <div style="color: var(--primary); font-weight: 600; margin: 15px 0 10px;">الأزرار</div>
+            <div class="modern-buttons">
+                <button class="m-btn m-btn-primary">💫 زر أساسي</button>
+                <button class="m-btn m-btn-secondary">✨ زر ثانوي</button>
+            </div>
+            
+            <!-- حقول إدخال -->
+            <div style="color: var(--primary); font-weight: 600; margin: 25px 0 10px;">حقول الإدخال</div>
+            <input type="text" class="modern-input" placeholder="البحث...">
+            <input type="email" class="modern-input" placeholder="البريد الإلكتروني">
+            
+            <!-- قائمة -->
+            <div style="color: var(--primary); font-weight: 600; margin: 25px 0 10px;">القوائم</div>
+            <div class="modern-list">
+                <div class="list-item">
+                    <div class="list-icon">👤</div>
+                    <div>
+                        <div style="font-weight: 500; color: var(--primary);">إعدادات الحساب</div>
+                        <div style="font-size: 12px; color: #666;">إدارة بياناتك الشخصية</div>
+                    </div>
+                </div>
+                <div class="list-item">
+                    <div class="list-icon">🔔</div>
+                    <div>
+                        <div style="font-weight: 500; color: var(--primary);">الإشعارات</div>
+                        <div style="font-size: 12px; color: #666;">تخصيص الإشعارات</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- خيارات -->
+            <div style="color: var(--primary); font-weight: 600; margin: 25px 0 10px;">الخيارات</div>
+            <div class="radio-group">
+                <div class="radio-option selected">
+                    <div class="radio-check"></div>
+                    <div>خيار 1</div>
+                </div>
+                <div class="radio-option">
+                    <div class="radio-check"></div>
+                    <div>خيار 2</div>
+                </div>
+            </div>
+            
+            <!-- شريط التقدم -->
+            <div class="progress-section">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <div style="color: var(--primary); font-weight: 500;">التقدم</div>
+                    <div style="color: var(--secondary); font-weight: 600;">65%</div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- شريط التنقل السفلي -->
+        <div class="bottom-nav">
+            <div class="nav-item active">
+                <div class="nav-icon">🏠</div>
+                <div>الرئيسية</div>
+            </div>
+            <div class="nav-item">
+                <div class="nav-icon">📊</div>
+                <div>الإحصائيات</div>
+            </div>
+            <div class="nav-item">
+                <div class="nav-icon">👥</div>
+                <div>الوكلاء</div>
+            </div>
+            <div class="nav-item">
+                <div class="nav-icon">⚙️</div>
+                <div>الإعدادات</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

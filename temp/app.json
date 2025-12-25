@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "ASAS",
+    "slug": "asas",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/Logo1.png",
+    "backgroundColor": "#111827",
+    "web": {
+      "bundler": "metro"
+    },
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera for live streaming.",
+          "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone for live streaming."
+        }
+      ]
+    ],
+    "android": {
+      "softwareKeyboardLayoutMode": "resize",
+      "package": "com.asas.mobile",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.asas.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app uses the camera for live streaming.",
+        "NSMicrophoneUsageDescription": "This app uses the microphone for live streaming."
+      },
+      "bitcode": false
+    },
+    "extra": {
+      "supportsRTL": true,
+      "router": {},
+      "eas": {
+        "projectId": "77924fb1-f986-4a8f-a1f5-04ef6f0dbe1f"
+      }
+    }
+  }
+}

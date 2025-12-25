@@ -1,0 +1,36 @@
+/**
+ * API Configuration
+ */
+export const API_CONFIG = {
+  BASE_URL: 'http://45.9.61.216/api/v1',
+  TIMEOUT: 10000,
+  
+  // Admin Credentials (for testing only)
+  ADMIN: {
+    PHONE: '0981765555',
+    PASSWORD: 'superadmin12345@SUPER',
+    NAME: 'root',
+  },
+  
+  // Retry settings
+  MAX_RETRIES: 3,
+  RETRY_DELAY: 1000,
+};
+
+/**
+ * Response Codes
+ */
+export const RESPONSE_CODES = {
+  SUCCESS: 'SUCCESS',
+  FAILED: 'FAILED',
+  NOT_ALLOWED: 'NOT_ALLOWED',
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  TOKEN_EXPIRED: 'TOKEN_EXPIRED',
+  SERVER_ERROR: 'SERVER_ERROR',
+  TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
+  NOT_FOUND: 'NOT_FOUND',
+  EMPTY_QUERY: 'EMPTY_QUERY',
+  DUPLICATE_PAYMENT: 'DUPLICATE_PAYMENT',
+  TRANSACTION_FAILED: 'TRANSACTION_FAILED',
+} as const;
+

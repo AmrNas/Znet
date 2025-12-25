@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Z Net",
+    "slug": "znet-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#e0dfe5"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#e0dfe5"
+      },
+      "package": "com.znet.mobile",
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ],
+      "supportsRTL": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.znet.mobile",
+      "supportsRTL": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "scheme": "znet",
+    "extra": {
+      "supportsRTL": true,
+      "eas": {
+        "projectId": "21efab5f-bb78-4868-a10e-e0326e14396e"
+      }
+    }
+  }
+}

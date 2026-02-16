@@ -5,7 +5,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { Text } from '../common/Text';
-import { colors, spacing, typography } from '../../theme';
+import { colors, spacing, typography, borderRadius } from '../../theme';
 
 interface StatusBadgeProps {
   label: string;
@@ -32,14 +32,14 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: 12,
+    paddingHorizontal: spacing.sm,      // 8px
+    paddingVertical: spacing.xs,        // 4px
+    borderRadius: 100,
   },
   label: {
-    fontSize: typography.fontSize.xs,
-    fontWeight: typography.fontWeight.medium,
+    fontSize: 11,
     fontFamily: typography.fontFamily.medium,
+    lineHeight: 14,
   },
 });
 

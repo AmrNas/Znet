@@ -7,15 +7,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
   SelectInput,
+  PaginatedSelectInput,
   LoadingSpinner,
 } from '../../components';
-import { createArea } from '../../api/areas';
-import { getAgents } from '../../api/admin';
+import { Area, createArea } from '../../api/areas';
+import { Agent, getAgents } from '../../api/admin';
 import { spacing } from '../../theme';
+import { extractArrayData } from '../../utils/apiResponse';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const AddAreaScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -26,13 +29,7 @@ export const AddAreaScreen: React.FC = () => {
   const [day, setDay] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Fetch agents for dropdown
-  const { data: agentsData, isLoading: agentsLoading } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => getAgents(1),
-  });
-
-  const agents = Array.isArray(agentsData?.data) ? agentsData.data : [];
+  // Agents now handled by PaginatedSelectInput
 
   const createMutation = useMutation({
     mutationFn: createArea,
@@ -43,7 +40,15 @@ export const AddAreaScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إضافة المنطقة');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -73,24 +78,17 @@ export const AddAreaScreen: React.FC = () => {
     });
   };
 
-  if (agentsLoading) {
-    return <LoadingSpinner fullScreen />;
-  }
+  // Loading handled by PaginatedSelectInput for agents
 
   return (
     <ScreenContainer
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="إضافة منطقة جديدة"
-        subtitle="أدخل بيانات المنطقة الجديدة"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="اسم المنطقة *"
           value={name}
@@ -102,15 +100,14 @@ export const AddAreaScreen: React.FC = () => {
           error={errors.name}
         />
 
-        <SelectInput
+        <PaginatedSelectInput
           label="الوكيل المخصص"
           value={selectedAgent}
-          options={agents.map((agent) => ({
-            label: `${agent.name} - ${agent.phone}`,
-            value: agent._id,
-          }))}
+          fetchFn={(page: number) => getAgents(page)}
+          getLabel={(agent: Agent) => `${agent.name} - ${agent.phone}`}
+          getValue={(agent: Agent) => agent._id}
           placeholder="اختر الوكيل (اختياري)"
-          onSelect={(value) => {
+          onSelect={(value: string) => {
             setSelectedAgent(value);
           }}
           error={errors.agent}
@@ -134,22 +131,12 @@ export const AddAreaScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={createMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 

@@ -1,5 +1,5 @@
 /**
- * Search APIs
+ * Search APIs - Using both legacy and new Query API
  */
 import client from './client';
 import { ApiResponse } from './auth';
@@ -7,95 +7,241 @@ import { Subscriber } from './subscribers';
 import { Agent } from './admin';
 import { Area } from './areas';
 import { Plan } from './plans';
-import { Tower } from './towers';
+import { Tower, Section } from './towers';
+import { Payment } from './payments';
+
+// Search response with pagination
+export interface SearchResponse<T> {
+  success: boolean;
+  code: string;
+  message: string;
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+// User interface for search results
+export interface SearchUser {
+  _id: string;
+  name: string;
+  phone: string;
+  role: 'admin' | 'agent' | 'accountant';
+  status?: 'active' | 'inactive';
+  createdAt?: string;
+}
+
+// Settlement interface for search results
+export interface SearchSettlement {
+  _id: string;
+  agent: {
+    _id: string;
+    name: string;
+  };
+  totalCollected: number;
+  commissionAmount: number;
+  netToCompany: number;
+  paymentReceived: boolean;
+  createdAt: string;
+}
+
+// ============================================
+// QUERY API FUNCTIONS
+// ============================================
+
+interface QueryOptions {
+  page?: number;
+  limit?: number;
+}
+
+interface QueryOrder {
+  field: string;
+  order: 'asc' | 'desc';
+}
+
+interface QueryBody {
+  filters: Record<string, any>;
+  sort?: QueryOrder;
+  options: QueryOptions;
+}
+
+interface QuerySearchResponse<T> {
+  success: boolean;
+  code: string;
+  message: string;
+  data: {
+    entity: string;
+    data: T[];
+    total: number;
+    page: number;
+    limit: number;
+    pages: number;
+  };
+}
 
 /**
- * Search subscribers
+ * Generic query function for any entity using the Combined Query API
+ * POST /api/v1/query/query/:entity
  */
-export const searchSubscribers = async (query: Record<string, any>): Promise<ApiResponse<Subscriber[]>> => {
-  const params = new URLSearchParams();
-  
-  Object.keys(query).forEach((key) => {
-    if (query[key] !== undefined && query[key] !== null && query[key] !== '') {
-      params.append(key, String(query[key]));
+export const queryEntity = async <T>(
+  entity: string,
+  filters: Record<string, any>,
+  sort?: QueryOrder,
+  page: number = 1,
+  limit: number = 20
+): Promise<SearchResponse<T>> => {
+  const response = await client.post<QuerySearchResponse<T>>(
+    `/query/query/${entity}`,
+    {
+      filters,
+      sort,
+      options: { page, limit }
     }
-  });
-  
-  const response = await client.get<ApiResponse<Subscriber[]>>(
-    `/search/subscribers?${params.toString()}`
   );
-  return response.data;
+
+  const result = response.data.data;
+
+  return {
+    success: response.data.success,
+    code: response.data.code,
+    message: response.data.message,
+    data: result?.data || [],
+    total: result?.total || 0,
+    page: result?.page || page,
+    limit: result?.limit || limit,
+    pages: result?.pages || 0,
+  };
 };
 
 /**
- * Search agents
+ * Search subscribers using Combined Query API
  */
-export const searchAgents = async (query: Record<string, any>): Promise<ApiResponse<Agent[]>> => {
-  const params = new URLSearchParams();
-  
-  Object.keys(query).forEach((key) => {
-    if (query[key] !== undefined && query[key] !== null && query[key] !== '') {
-      params.append(key, String(query[key]));
-    }
-  });
-  
-  const response = await client.get<ApiResponse<Agent[]>>(
-    `/search/agents?${params.toString()}`
-  );
-  return response.data;
+export const searchSubscribers = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Subscriber>> => {
+  return queryEntity<Subscriber>('subscribers', filters, sort, page, limit);
 };
 
 /**
- * Search areas
+ * Search agents using Combined Query API
  */
-export const searchAreas = async (query: Record<string, any>): Promise<ApiResponse<Area[]>> => {
-  const params = new URLSearchParams();
-  
-  Object.keys(query).forEach((key) => {
-    if (query[key] !== undefined && query[key] !== null && query[key] !== '') {
-      params.append(key, String(query[key]));
-    }
-  });
-  
-  const response = await client.get<ApiResponse<Area[]>>(
-    `/search/areas?${params.toString()}`
-  );
-  return response.data;
+export const searchAgents = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Agent>> => {
+  return queryEntity<Agent>('agents', filters, sort, page, limit);
 };
 
 /**
- * Search plans
+ * Search areas using Combined Query API
  */
-export const searchPlans = async (query: Record<string, any>): Promise<ApiResponse<Plan[]>> => {
-  const params = new URLSearchParams();
-  
-  Object.keys(query).forEach((key) => {
-    if (query[key] !== undefined && query[key] !== null && query[key] !== '') {
-      params.append(key, String(query[key]));
-    }
-  });
-  
-  const response = await client.get<ApiResponse<Plan[]>>(
-    `/search/plans?${params.toString()}`
-  );
-  return response.data;
+export const searchAreas = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Area>> => {
+  return queryEntity<Area>('areas', filters, sort, page, limit);
 };
 
 /**
- * Search towers
+ * Search plans using Combined Query API
  */
-export const searchTowers = async (query: Record<string, any>): Promise<ApiResponse<Tower[]>> => {
-  const params = new URLSearchParams();
-  
-  Object.keys(query).forEach((key) => {
-    if (query[key] !== undefined && query[key] !== null && query[key] !== '') {
-      params.append(key, String(query[key]));
-    }
-  });
-  
-  const response = await client.get<ApiResponse<Tower[]>>(
-    `/search/towers?${params.toString()}`
-  );
-  return response.data;
+export const searchPlans = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Plan>> => {
+  return queryEntity<Plan>('plans', filters, sort, page, limit);
 };
 
+/**
+ * Search towers using Combined Query API
+ */
+export const searchTowers = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Tower>> => {
+  return queryEntity<Tower>('towers', filters, sort, page, limit);
+};
+
+/**
+ * Search free subscribers using Combined Query API
+ */
+export const searchFreeSubscribers = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Subscriber>> => {
+  return queryEntity<Subscriber>('free-subscribers', filters, sort, page, limit);
+};
+
+/**
+ * Search unpaid subscribers using Combined Query API
+ */
+export const searchUnpaidSubscribers = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Subscriber>> => {
+  return queryEntity<Subscriber>('unpaid-subscribers', filters, sort, page, limit);
+};
+
+/**
+ * Search sections using Combined Query API
+ */
+export const searchSections = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Section>> => {
+  return queryEntity<Section>('sections', filters, sort, page, limit);
+};
+
+/**
+ * Search users (admins, agents, accountants) using Combined Query API
+ */
+export const searchUsers = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<SearchUser>> => {
+  return queryEntity<SearchUser>('users', filters, sort, page, limit);
+};
+
+/**
+ * Search agent settlements using Combined Query API
+ */
+export const searchSettlements = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<SearchSettlement>> => {
+  return queryEntity<SearchSettlement>('agent-settlements', filters, sort, page, limit);
+};
+
+/**
+ * Search payments using Combined Query API
+ */
+export const searchPayments = async (
+  filters: Record<string, any>,
+  page: number = 1,
+  limit: number = 20,
+  sort?: QueryOrder
+): Promise<SearchResponse<Payment>> => {
+  return queryEntity<Payment>('payments', filters, sort, page, limit);
+};

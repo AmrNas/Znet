@@ -3,16 +3,22 @@
  */
 import React, { useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
+  SelectInput,
+  PaginatedSelectInput,
+  LoadingSpinner,
 } from '../../components';
 import { createTower } from '../../api/towers';
+import { Area, getAreas } from '../../api/areas';
 import { spacing } from '../../theme';
+import { extractArrayData } from '../../utils/apiResponse';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const AddTowerScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -20,7 +26,10 @@ export const AddTowerScreen: React.FC = () => {
 
   const [name, setName] = useState('');
   const [capacity, setCapacity] = useState('');
+  const [selectedArea, setSelectedArea] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Areas now handled by PaginatedSelectInput
 
   const createMutation = useMutation({
     mutationFn: createTower,
@@ -31,7 +40,15 @@ export const AddTowerScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إضافة البرج');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -41,8 +58,14 @@ export const AddTowerScreen: React.FC = () => {
     if (!name.trim()) {
       newErrors.name = 'يرجى إدخال اسم البرج';
     }
-    if (capacity && parseInt(capacity) <= 0) {
-      newErrors.capacity = 'السعة يجب أن تكون أكبر من 0';
+    if (!selectedArea) {
+      newErrors.area = 'يرجى اختيار المنطقة';
+    }
+    if (capacity && capacity.trim()) {
+      const capacityNum = parseInt(capacity.trim());
+      if (isNaN(capacityNum) || capacityNum <= 0) {
+        newErrors.capacity = 'السعة يجب أن تكون رقماً أكبر من 0';
+      }
     }
 
     setErrors(newErrors);
@@ -54,26 +77,32 @@ export const AddTowerScreen: React.FC = () => {
       return;
     }
 
-    createMutation.mutate({
+    const payload: { name: string; area: string; capacity?: number } = {
       name: name.trim(),
-      capacity: capacity ? parseInt(capacity) : undefined,
-    });
+      area: selectedArea,
+    };
+
+    if (capacity && capacity.trim()) {
+      const capacityNum = parseInt(capacity.trim());
+      if (!isNaN(capacityNum) && capacityNum > 0) {
+        payload.capacity = capacityNum;
+      }
+    }
+
+    createMutation.mutate(payload);
   };
+
+  // Loading handled by PaginatedSelectInput for areas
 
   return (
     <ScreenContainer
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="إضافة برج جديد"
-        subtitle="أدخل بيانات البرج الجديد"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="اسم البرج *"
           value={name}
@@ -83,6 +112,20 @@ export const AddTowerScreen: React.FC = () => {
           }}
           placeholder="مثال: البرج الشمالي"
           error={errors.name}
+        />
+
+        <PaginatedSelectInput
+          label="المنطقة *"
+          value={selectedArea}
+          fetchFn={(page: number) => getAreas(page)}
+          getLabel={(area: Area) => area.name}
+          getValue={(area: Area) => area._id}
+          placeholder="اختر المنطقة"
+          onSelect={(value: string) => {
+            setSelectedArea(value);
+            if (errors.area) setErrors({ ...errors, area: '' });
+          }}
+          error={errors.area}
         />
 
         <Input
@@ -103,22 +146,12 @@ export const AddTowerScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={createMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 

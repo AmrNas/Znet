@@ -7,7 +7,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
   LoadingSpinner,
@@ -15,6 +14,8 @@ import {
 import { getSections, updateSection } from '../../api/sections';
 import { Section } from '../../api/towers';
 import { spacing } from '../../theme';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const EditSectionScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -25,6 +26,10 @@ export const EditSectionScreen: React.FC = () => {
   const [name, setName] = useState('');
   const [capacity, setCapacity] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  
+  // Store original values to compare changes
+  const [originalName, setOriginalName] = useState('');
+  const [originalCapacity, setOriginalCapacity] = useState('');
 
   const { data: sectionsData, isLoading } = useQuery({
     queryKey: ['sections'],
@@ -37,8 +42,15 @@ export const EditSectionScreen: React.FC = () => {
 
   useEffect(() => {
     if (section) {
-      setName(section.name);
-      setCapacity(section.capacity?.toString() || '');
+      const sectionName = section.name || '';
+      const sectionCapacity = section.capacity?.toString() || '';
+      
+      setName(sectionName);
+      setCapacity(sectionCapacity);
+      
+      // Store original values
+      setOriginalName(sectionName);
+      setOriginalCapacity(sectionCapacity);
     }
   }, [section]);
 
@@ -53,7 +65,15 @@ export const EditSectionScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل تحديث القسم');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -76,10 +96,28 @@ export const EditSectionScreen: React.FC = () => {
       return;
     }
 
-    updateMutation.mutate({
-      name: name.trim(),
-      capacity: capacity ? parseInt(capacity) : undefined,
-    });
+    // Build update data with only changed fields
+    const updateData: any = {};
+    
+    const trimmedName = name.trim();
+    const parsedCapacity = capacity ? parseInt(capacity) : undefined;
+    const originalCapacityNum = originalCapacity ? parseInt(originalCapacity) : undefined;
+    
+    if (trimmedName !== originalName) {
+      updateData.name = trimmedName;
+    }
+    
+    if (parsedCapacity !== originalCapacityNum) {
+      updateData.capacity = parsedCapacity;
+    }
+
+    // Only submit if there are changes
+    if (Object.keys(updateData).length === 0) {
+      Alert.alert('ملاحظة', 'لم يتم تغيير أي بيانات');
+      return;
+    }
+
+    updateMutation.mutate(updateData);
   };
 
   if (isLoading) {
@@ -91,15 +129,10 @@ export const EditSectionScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="تعديل القسم"
-        subtitle="تعديل بيانات القسم"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="اسم القسم *"
           value={name}
@@ -129,22 +162,12 @@ export const EditSectionScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={updateMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 

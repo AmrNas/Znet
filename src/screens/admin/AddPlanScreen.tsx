@@ -7,12 +7,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
 } from '../../components';
 import { createPlan } from '../../api/plans';
 import { spacing } from '../../theme';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const AddPlanScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -32,7 +33,15 @@ export const AddPlanScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إضافة الباقة');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -67,15 +76,10 @@ export const AddPlanScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="إضافة باقة جديدة"
-        subtitle="أدخل بيانات الباقة الجديدة"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="اسم الباقة *"
           value={name}
@@ -113,22 +117,12 @@ export const AddPlanScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={createMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 

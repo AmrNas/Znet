@@ -31,17 +31,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
-    marginTop: spacing.lg,
+    marginBottom: spacing.md,           // 12px
+    marginTop: spacing.lg,              // 20px
   },
   title: {
-    fontSize: typography.fontSize.base,
-    fontWeight: typography.fontWeight.semibold,
-    fontFamily: typography.fontFamily.medium,
-    color: colors.primary,
+    fontSize: 14,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.text,
+    lineHeight: 20,
   },
   action: {
-    marginLeft: spacing.md,
+    marginStart: spacing.md,            // 12px
   },
 });
 

@@ -1,0 +1,33 @@
+services:
+  mongodb:
+    image: mongo:latest
+    command: mongod --replSet rs0 --bind_ip_all
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    # Optional: Add a healthcheck for better startup coordination
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  znet: # Replace with your app name (e.g., 'backend', 'server')
+    build: . # This tells Docker to build the image using the Dockerfile in the current directory
+    restart: unless-stopped
+    ports:
+      - "5000:5000" # Map host port 5000 to container port 5000
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URL=mongodb://mongodb:27017/znet # Connect to the MongoDB service
+    depends_on:
+      mongodb:
+        condition: service_healthy # Wait for MongoDB to be healthy
+    volumes:
+      - ./:/usr/src/app # Mount your code for development (optional)
+      - /usr/src/app/node_modules # Preserve container's node_modules
+
+volumes:
+  mongodb_data:

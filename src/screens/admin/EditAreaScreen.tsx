@@ -7,15 +7,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
   SelectInput,
+  PaginatedSelectInput,
   LoadingSpinner,
 } from '../../components';
-import { getAreas, updateArea, Area } from '../../api/areas';
-import { getAgents } from '../../api/admin';
+import { getArea, updateArea, Area } from '../../api/areas';
+import { Agent, getAgents } from '../../api/admin';
 import { spacing } from '../../theme';
+import { extractArrayData } from '../../utils/apiResponse';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const EditAreaScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -28,28 +31,35 @@ export const EditAreaScreen: React.FC = () => {
   const [day, setDay] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Store original values to compare changes
+  const [originalName, setOriginalName] = useState('');
+  const [originalAgent, setOriginalAgent] = useState('');
+  const [originalDay, setOriginalDay] = useState('');
+
   // Fetch area data
-  const { data: areasData, isLoading: areaLoading } = useQuery({
-    queryKey: ['areas'],
-    queryFn: () => getAreas(1),
+  const { data: areaData, isLoading: areaLoading } = useQuery({
+    queryKey: ['area', areaId],
+    queryFn: () => getArea(areaId),
     enabled: !!areaId,
   });
 
-  // Fetch agents for dropdown
-  const { data: agentsData, isLoading: agentsLoading } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => getAgents(1),
-  });
-
-  const areas: Area[] = areasData?.data || [];
-  const area = areas.find((a) => a._id === areaId);
-  const agents = Array.isArray(agentsData?.data) ? agentsData.data : [];
+  const area: Area | undefined = areaData?.data;
+  // Agents now handled by PaginatedSelectInput
 
   useEffect(() => {
     if (area) {
-      setName(area.name);
-      setSelectedAgent(area.assignedAgent?._id || '');
-      setDay(area.day?.toString() || '');
+      const areaName = area.name || '';
+      const areaAgent = area.assignedAgent?._id || '';
+      const areaDay = area.day?.toString() || '';
+
+      setName(areaName);
+      setSelectedAgent(areaAgent);
+      setDay(areaDay);
+
+      // Store original values
+      setOriginalName(areaName);
+      setOriginalAgent(areaAgent);
+      setOriginalDay(areaDay);
     }
   }, [area]);
 
@@ -63,7 +73,15 @@ export const EditAreaScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل تحديث المنطقة');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -86,14 +104,36 @@ export const EditAreaScreen: React.FC = () => {
       return;
     }
 
-    updateMutation.mutate({
-      name: name.trim(),
-      assignedAgent: selectedAgent || undefined,
-      day: day ? parseInt(day) : undefined,
-    });
+    // Build update data with only changed fields
+    const updateData: any = {};
+
+    const trimmedName = name.trim();
+    const trimmedAgent = selectedAgent || '';
+    const parsedDay = day ? parseInt(day) : undefined;
+
+    if (trimmedName !== originalName) {
+      updateData.name = trimmedName;
+    }
+
+    if (trimmedAgent !== originalAgent) {
+      updateData.assignedAgent = trimmedAgent || undefined;
+    }
+
+    const originalDayNum = originalDay ? parseInt(originalDay) : undefined;
+    if (parsedDay !== originalDayNum) {
+      updateData.day = parsedDay;
+    }
+
+    // Only submit if there are changes
+    if (Object.keys(updateData).length === 0) {
+      Alert.alert('ملاحظة', 'لم يتم تغيير أي بيانات');
+      return;
+    }
+
+    updateMutation.mutate(updateData);
   };
 
-  if (areaLoading || agentsLoading) {
+  if (areaLoading) {
     return <LoadingSpinner fullScreen />;
   }
 
@@ -102,15 +142,10 @@ export const EditAreaScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="تعديل المنطقة"
-        subtitle="تعديل بيانات المنطقة"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="اسم المنطقة *"
           value={name}
@@ -122,15 +157,14 @@ export const EditAreaScreen: React.FC = () => {
           error={errors.name}
         />
 
-        <SelectInput
+        <PaginatedSelectInput
           label="الوكيل المخصص"
           value={selectedAgent}
-          options={agents.map((agent) => ({
-            label: `${agent.name} - ${agent.phone}`,
-            value: agent._id,
-          }))}
+          fetchFn={(page: number) => getAgents(page)}
+          getLabel={(agent: Agent) => `${agent.name} - ${agent.phone}`}
+          getValue={(agent: Agent) => agent._id}
           placeholder="اختر الوكيل (اختياري)"
-          onSelect={(value) => {
+          onSelect={(value: string) => {
             setSelectedAgent(value);
           }}
           error={errors.agent}
@@ -154,22 +188,12 @@ export const EditAreaScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={updateMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 

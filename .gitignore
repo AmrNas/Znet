@@ -80,3 +80,18 @@ web-build/
 
 # EAS
 .eas/
+
+# AI Agent logs
+.claude/
+.gemini/
+
+# Sensitive files
+*.jks
+*.keystore
+!debug.keystore
+
+# Local development
+temp/
+docs/LOGS.md
+docs/PLAN_STATUS.md
+nul

@@ -5,6 +5,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle, I18nManager } from 'react-native';
 import { Text } from '../common/Text';
+import { MarqueeText } from '../common/MarqueeText';
 import { colors } from '../../theme/colors';
 import { spacing, borderRadius } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
@@ -14,6 +15,7 @@ interface InfoCardProps {
   value: string | React.ReactNode;
   icon?: string;
   style?: ViewStyle;
+  textAlign?: 'left' | 'right' | 'center';
 }
 
 const InfoCardComponent: React.FC<InfoCardProps> = ({
@@ -21,6 +23,7 @@ const InfoCardComponent: React.FC<InfoCardProps> = ({
   value,
   icon,
   style,
+  textAlign,
 }) => {
   return (
     <View style={[styles.container, style]}>
@@ -28,7 +31,10 @@ const InfoCardComponent: React.FC<InfoCardProps> = ({
         <View style={styles.textContainer}>
           <Text variant="regular" style={styles.label}>{label}</Text>
           {typeof value === 'string' ? (
-            <Text variant="medium" style={styles.value}>{value}</Text>
+            <MarqueeText
+              text={value}
+              textStyle={[styles.value, textAlign ? { textAlign } : {}]}
+            />
           ) : (
             value
           )}
@@ -47,44 +53,48 @@ export const InfoCard = React.memo(InfoCardComponent);
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.cardBackground,
-    borderRadius: borderRadius.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)', // Semi-transparent white to blend with gradient
+    borderRadius: borderRadius.base,    // 12px
+    padding: spacing.base,              // 16px
+    marginBottom: spacing.xs,           // 4px - Reduced vertical margin
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.border + '40', // Lighter border for better blend
   },
   content: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start', // Changed from 'center' to 'flex-start' for better alignment
   },
   iconContainer: {
     width: 36,
     height: 36,
-    borderRadius: borderRadius.md,
-    backgroundColor: 'rgba(41, 149, 188, 0.1)',
+    borderRadius: borderRadius.sm,      // 8px
+    backgroundColor: colors.secondary + '15',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: spacing.md,
+    marginStart: spacing.md,            // 12px
+    marginTop: 2, // Align with text
   },
   icon: {
-    fontSize: 18,
+    fontSize: 16,
   },
   textContainer: {
     flex: 1,
+    minWidth: 0, // Ensure flex item can shrink
+    alignItems: 'flex-start', // Align content to start for complex ReactNode values
   },
   label: {
-    fontSize: typography.fontSize.sm,
-    fontFamily: typography.fontFamily.regular,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
+    fontSize: 12,
+    fontFamily: typography.fontFamily.medium,
+    color: colors.secondary,            // Colored label to highlight the key
+    lineHeight: 16,
+    marginBottom: spacing.xs,           // 4px
     textAlign: I18nManager.isRTL ? 'right' : 'left',
   },
   value: {
-    fontSize: typography.fontSize.base,
-    fontWeight: typography.fontWeight.medium,
+    fontSize: 14,
     fontFamily: typography.fontFamily.medium,
-    color: colors.primary,
+    color: colors.text,
+    lineHeight: 20,
     textAlign: I18nManager.isRTL ? 'right' : 'left',
   },
 });

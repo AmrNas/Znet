@@ -17,6 +17,19 @@ export const AppNavigator: React.FC = () => {
   const [isInitializing, setIsInitializing] = useState(true);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
+  const initialize = useAuthStore((state) => state.initialize);
+
+  useEffect(() => {
+    // Initialize auth on mount
+    const init = async () => {
+      try {
+        await initialize();
+      } catch (error) {
+        console.error('Failed to initialize auth:', error);
+      }
+    };
+    init();
+  }, [initialize]);
 
   useEffect(() => {
     if (!isLoading) {

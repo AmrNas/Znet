@@ -1,18 +1,20 @@
 /**
  * Add Agent Screen - Unified with reusable components
  */
-import React, { useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
+  Text,
 } from '../../components';
 import { createAgent } from '../../api/admin';
 import { spacing, colors } from '../../theme';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const AddAgentScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -21,21 +23,65 @@ export const AddAgentScreen: React.FC = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [commissionRate, setCommissionRate] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const createMutation = useMutation({
     mutationFn: createAgent,
     onSuccess: () => {
+      // Invalidate all agent queries (with or without page parameter)
       queryClient.invalidateQueries({ queryKey: ['agents'] });
+      queryClient.invalidateQueries({ queryKey: ['poor-agents'] });
+      queryClient.refetchQueries({ queryKey: ['agents'] });
       Alert.alert('نجح', 'تم إضافة الوكيل بنجاح', [
         { text: 'حسناً', onPress: () => navigation.goBack() },
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إضافة الوكيل');
+      // Handle validation errors - show field errors in form
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        // Also show alert with first error message
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        // Handle other errors - show alert only
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
+
+  // Optimized onChange handlers using useCallback to prevent unnecessary re-renders
+  const handleNameChange = useCallback((text: string) => {
+    setName(text);
+    if (errors.name) {
+      setErrors(prev => ({ ...prev, name: '' }));
+    }
+  }, [errors.name]);
+
+  const handlePhoneChange = useCallback((text: string) => {
+    setPhone(text);
+    if (errors.phone) {
+      setErrors(prev => ({ ...prev, phone: '' }));
+    }
+  }, [errors.phone]);
+
+  const handlePasswordChange = useCallback((text: string) => {
+    setPassword(text);
+    if (errors.password) {
+      setErrors(prev => ({ ...prev, password: '' }));
+    }
+  }, [errors.password]);
+
+  const handleCommissionRateChange = useCallback((text: string) => {
+    setCommissionRate(text);
+    if (errors.commissionRate) {
+      setErrors(prev => ({ ...prev, commissionRate: '' }));
+    }
+  }, [errors.commissionRate]);
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -76,71 +122,65 @@ export const AddAgentScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="إضافة وكيل جديد"
-        subtitle="أدخل بيانات الوكيل الجديد"
-      />
+      <View style={screenStyles.form}>
+        <Input
+          label="الاسم *"
+          value={name}
+          onChangeText={handleNameChange}
+          placeholder="أدخل اسم الوكيل"
+          error={errors.name}
+        />
 
-      <View style={styles.form}>
-          <Input
-            label="الاسم *"
-            value={name}
-            onChangeText={(text) => {
-              setName(text);
-              if (errors.name) setErrors({ ...errors, name: '' });
-            }}
-            placeholder="أدخل اسم الوكيل"
-            error={errors.name}
-          />
+        <Input
+          label="رقم الهاتف *"
+          value={phone}
+          onChangeText={handlePhoneChange}
+          placeholder="0981765555"
+          keyboardType="phone-pad"
+          error={errors.phone}
+        />
 
-          <Input
-            label="رقم الهاتف *"
-            value={phone}
-            onChangeText={(text) => {
-              setPhone(text);
-              if (errors.phone) setErrors({ ...errors, phone: '' });
-            }}
-            placeholder="0981765555"
-            keyboardType="phone-pad"
-            error={errors.phone}
-          />
+        <Input
+          label="كلمة المرور *"
+          value={password}
+          onChangeText={handlePasswordChange}
+          placeholder="أدخل كلمة المرور"
+          secureTextEntry={!showPassword}
+          error={errors.password}
+          description="يجب أن تكون 6 أحرف على الأقل"
+          rightIcon={
+            <TouchableOpacity
+              onPress={() => setShowPassword(!showPassword)}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.eyeIcon}>
+                {showPassword ? '👁' : '👁'}
+              </Text>
+            </TouchableOpacity>
+          }
+        />
 
-          <Input
-            label="كلمة المرور *"
-            value={password}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (errors.password) setErrors({ ...errors, password: '' });
-            }}
-            placeholder="أدخل كلمة المرور"
-            secureTextEntry
-            error={errors.password}
-            description="يجب أن تكون 6 أحرف على الأقل"
-          />
+        <Input
+          label="نسبة العمولة (%) *"
+          value={commissionRate}
+          onChangeText={handleCommissionRateChange}
+          placeholder="10"
+          keyboardType="decimal-pad"
+          error={errors.commissionRate}
+          description="نسبة العمولة من 0 إلى 100"
+        />
 
-          <Input
-            label="نسبة العمولة (%) *"
-            value={commissionRate}
-            onChangeText={(text) => {
-              setCommissionRate(text);
-              if (errors.commissionRate) setErrors({ ...errors, commissionRate: '' });
-            }}
-            placeholder="10"
-            keyboardType="decimal-pad"
-            error={errors.commissionRate}
-            description="نسبة العمولة من 0 إلى 100"
-          />
-
-          <Button
-            title="إضافة الوكيل"
-            onPress={handleSubmit}
-            variant="primary"
-            loading={createMutation.isPending}
-            style={styles.submitButton}
-          />
+        <Button
+          title="إضافة الوكيل"
+          onPress={handleSubmit}
+          variant="primary"
+          loading={createMutation.isPending}
+          style={screenStyles.submitButton}
+        />
       </View>
     </ScreenContainer>
   );
@@ -151,16 +191,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: spacing.xxxl,
-  },
-  form: {
-    width: '100%',
-    gap: spacing.md,
-  },
-  submitButton: {
-    marginTop: spacing.xl,
+  eyeIcon: {
+    fontSize: 18,
+    opacity: 0.6,
   },
 });
 

@@ -10,6 +10,7 @@ import {
   FlatListProps,
   RefreshControl,
   ViewStyle,
+  Keyboard,
 } from 'react-native';
 import { colors, spacing } from '../../theme';
 import { EmptyState } from '../common/EmptyState';
@@ -58,6 +59,14 @@ export function ListContainer<T>({
         initialNumToRender={10}
         windowSize={10}
         getItemLayout={undefined}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEnabled={true}
+        nestedScrollEnabled={false}
+        onScrollBeginDrag={() => {
+          // Dismiss keyboard when user starts scrolling
+          Keyboard.dismiss();
+        }}
         {...flatListProps}
       />
     </View>
@@ -70,8 +79,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   listContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
+    padding: spacing.base,              // 16px
+    paddingBottom: spacing.xxxl,        // 40px
   },
 });
 

@@ -1,26 +1,29 @@
 /**
- * Agent Navigator - Unified with RTL Support
+ * Agent Navigator - Professional Unified Navigation
  */
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { Text } from 'react-native';
-import { colors, typography } from '../theme';
 import { CustomTabBar } from '../components/navigation/CustomTabBar';
 import { AgentDashboardScreen } from '../screens/agent/DashboardScreen';
 import { MySubscriberListScreen } from '../screens/agent/MySubscriberListScreen';
-import { AgentPaymentListScreen } from '../screens/agent/PaymentListScreen';
 import { AddPaymentScreen } from '../screens/agent/AddPaymentScreen';
 import { AddSubscriberScreen } from '../screens/admin/AddSubscriberScreen';
-import { EditSubscriberScreen } from '../screens/admin/EditSubscriberScreen';
 import { SettingsScreen } from '../screens/admin/SettingsScreen';
-import { AgentSettlementScreen } from '../screens/agent/SettlementScreen';
-import { stackScreenOptions } from './stackConfig';
+import { AgentTowerListScreen } from '../screens/agent/AgentTowerListScreen';
+import { AgentPaymentListScreen } from '../screens/agent/PaymentListScreen';
+import { ProfileScreen } from '../screens/common/ProfileScreen';
+import { useAuthStore } from '../store/authStore';
+import { stackScreenOptions, getScreenOptions } from './stackConfig';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
 export const AgentNavigator: React.FC = () => {
+  const { user } = useAuthStore();
+  const canViewTowers = (user as any)?.canViewTowers === true;
+
   return (
     <Tab.Navigator
       tabBar={(props) => <CustomTabBar {...props} />}
@@ -39,7 +42,7 @@ export const AgentNavigator: React.FC = () => {
       <Tab.Screen
         name="MySubscribers"
         options={{
-          title: 'مشتركي',
+          title: 'مشتركيني',
           tabBarIcon: () => <Text style={{ fontSize: 20 }}>👥</Text>,
           headerShown: false,
         }}
@@ -54,32 +57,7 @@ export const AgentNavigator: React.FC = () => {
             <Stack.Screen
               name="AddSubscriber"
               component={AddSubscriberScreen}
-              options={{
-                title: 'إضافة مشترك',
-                headerShown: true,
-                headerStyle: {
-                  backgroundColor: colors.light,
-                },
-                headerTintColor: colors.primary,
-                headerTitleStyle: {
-                  fontFamily: typography.fontFamily.bold,
-                },
-              }}
-            />
-            <Stack.Screen
-              name="EditSubscriber"
-              component={EditSubscriberScreen}
-              options={{
-                title: 'تعديل مشترك',
-                headerShown: true,
-                headerStyle: {
-                  backgroundColor: colors.light,
-                },
-                headerTintColor: colors.primary,
-                headerTitleStyle: {
-                  fontFamily: typography.fontFamily.bold,
-                },
-              }}
+              options={getScreenOptions('إضافة مشترك')}
             />
           </Stack.Navigator>
         )}
@@ -95,44 +73,52 @@ export const AgentNavigator: React.FC = () => {
         {() => (
           <Stack.Navigator screenOptions={stackScreenOptions}>
             <Stack.Screen
-              name="PaymentList"
+              name="AgentPaymentList"
               component={AgentPaymentListScreen}
               options={{ headerShown: false }}
             />
             <Stack.Screen
               name="AddPayment"
               component={AddPaymentScreen}
-              options={{
-                title: 'تسجيل دفعة',
-                headerShown: true,
-                headerStyle: {
-                  backgroundColor: colors.light,
-                },
-                headerTintColor: colors.primary,
-                headerTitleStyle: {
-                  fontFamily: typography.fontFamily.bold,
-                },
-              }}
+              options={getScreenOptions('تسجيل دفعة')}
             />
           </Stack.Navigator>
         )}
       </Tab.Screen>
-      <Tab.Screen
-        name="Settlements"
-        component={AgentSettlementScreen}
-        options={{
-          title: 'التسويات',
-          tabBarIcon: () => <Text style={{ fontSize: 22 }}>📊</Text>,
-        }}
-      />
+      {canViewTowers && (
+        <Tab.Screen
+          name="Towers"
+          component={AgentTowerListScreen}
+          options={{
+            title: 'الأبراج',
+            tabBarIcon: () => <Text style={{ fontSize: 20 }}>🏗️</Text>,
+            headerShown: false,
+          }}
+        />
+      )}
       <Tab.Screen
         name="Settings"
-        component={SettingsScreen}
         options={{
           title: 'الإعدادات',
           tabBarIcon: () => <Text style={{ fontSize: 22 }}>⚙️</Text>,
+          headerShown: false,
         }}
+      >
+        {() => (
+          <Stack.Navigator screenOptions={stackScreenOptions}>
+            <Stack.Screen
+              name="SettingsMain"
+              component={SettingsScreen}
+              options={{ headerShown: false }}
       />
+            <Stack.Screen
+              name="Profile"
+              component={ProfileScreen}
+              options={getScreenOptions('الملف الشخصي')}
+            />
+          </Stack.Navigator>
+        )}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 };

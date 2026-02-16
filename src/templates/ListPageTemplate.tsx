@@ -9,46 +9,60 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { ActionButton } from '../components/layout/ActionButton';
 import { SearchBar } from '../components/common/SearchBar';
 import { ListContainer } from '../components/list/ListContainer';
+import { PaginationControls } from '../components/common/PaginationControls';
 import { colors, spacing } from '../theme';
+
+interface FilterProps {
+  onFilterPress?: () => void;
+  showFilterButton?: boolean;
+}
 
 interface ListPageTemplateProps<T> {
   title: string;
   subtitle?: string;
-  addButtonTitle?: string;
+  showAddButton?: boolean;
   onAddPress?: () => void;
   data: T[];
-  renderItem: (item: T, index: number) => React.ReactNode;
+  renderItem: (item: T, index: number) => React.ReactElement | null;
   searchValue?: string;
   onSearchChange?: (text: string) => void;
   searchPlaceholder?: string;
-  showFilter?: boolean;
-  onFilterPress?: () => void;
   refreshing?: boolean;
   onRefresh?: () => void;
+  currentPage?: number;
+  totalPages?: number;
+  onPageChange?: (page: number) => void;
   emptyIcon?: string;
   emptyTitle?: string;
   emptyMessage?: string;
   keyExtractor?: (item: T, index: number) => string;
+  showFilterButton?: boolean;
+  onFilterPress?: () => void;
+  children?: React.ReactNode;
 }
 
 export function ListPageTemplate<T>({
   title,
   subtitle,
-  addButtonTitle = '+ إضافة',
+  showAddButton = true,
   onAddPress,
   data,
   renderItem,
   searchValue,
   onSearchChange,
   searchPlaceholder = 'البحث...',
-  showFilter = false,
-  onFilterPress,
   refreshing = false,
   onRefresh,
+  currentPage,
+  totalPages,
+  onPageChange,
   emptyIcon,
   emptyTitle,
   emptyMessage,
   keyExtractor,
+  showFilterButton = false,
+  onFilterPress,
+  children,
 }: ListPageTemplateProps<T>) {
   return (
     <ScreenContainer>
@@ -56,25 +70,32 @@ export function ListPageTemplate<T>({
         title={title}
         subtitle={subtitle}
         rightAction={
-          onAddPress ? (
-            <ActionButton
-              title={addButtonTitle}
-              onPress={onAddPress}
-              variant="primary"
-              compact
-            />
-          ) : undefined
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {onFilterPress && showFilterButton && (
+              <ActionButton
+                onPress={onFilterPress}
+                variant="secondary"
+                icon="filter"
+                compact
+              />
+            )}
+            {onAddPress && showAddButton && (
+              <ActionButton
+                onPress={onAddPress}
+                variant="primary"
+                compact
+              />
+            )}
+          </View>
         }
       />
 
-      {(searchValue !== undefined || showFilter) && (
+      {onSearchChange !== undefined && (
         <View style={styles.searchContainer}>
           <SearchBar
-            value={searchValue || ''}
-            onChangeText={onSearchChange || (() => {})}
+            value={searchValue}
+            onChangeText={onSearchChange}
             placeholder={searchPlaceholder}
-            onFilterPress={onFilterPress}
-            showFilter={showFilter}
           />
         </View>
       )}
@@ -88,18 +109,30 @@ export function ListPageTemplate<T>({
         emptyMessage={emptyMessage}
         refreshing={refreshing}
         onRefresh={onRefresh}
+        containerStyle={{ backgroundColor: 'transparent' }}
       />
+
+      {currentPage !== undefined && totalPages !== undefined && onPageChange && (
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+          isLoading={refreshing}
+        />
+      )}
+
+      {children}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   searchContainer: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.light,
+    paddingHorizontal: spacing.base,    // 16px
+    paddingVertical: spacing.md,        // 12px
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
-    borderBottomColor: colors.accent,
+    borderBottomColor: colors.border,
   },
 });
 

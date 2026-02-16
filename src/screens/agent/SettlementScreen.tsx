@@ -10,29 +10,36 @@ import {
   PageHeader,
   StatCard,
   InfoCard,
-  ListPageTemplate,
+  ListContainer,
   ListItemWithAction,
   StatusBadge,
+  EmptyState,
 } from '../../components';
 import { getAgentSettlementSummary, getAgentSettlements, AgentSettlement } from '../../api/settlements';
 import { colors, spacing } from '../../theme';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { screenStyles } from '../../styles/screenStyles';
+import { extractArrayData, extractObjectData } from '../../utils/apiResponse';
 
 export const AgentSettlementScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
 
-  const { data: summaryData, refetch: refetchSummary } = useQuery({
+  const { data: summaryData, isLoading: isLoadingSummary, refetch: refetchSummary } = useQuery({
     queryKey: ['agent-settlement-summary'],
     queryFn: () => getAgentSettlementSummary(),
+    staleTime: 30000, // Cache for 30 seconds
+    gcTime: 300000, // Keep in cache for 5 minutes
   });
 
-  const { data: settlementsData, refetch: refetchSettlements } = useQuery({
+  const { data: settlementsData, isLoading: isLoadingSettlements, refetch: refetchSettlements } = useQuery({
     queryKey: ['agent-settlements'],
     queryFn: () => getAgentSettlements(),
+    staleTime: 30000, // Cache for 30 seconds
+    gcTime: 300000, // Keep in cache for 5 minutes
   });
 
-  const summary = summaryData?.data;
-  const settlements: AgentSettlement[] = settlementsData?.data || [];
+  const summary = extractObjectData(summaryData);
+  const settlements = extractArrayData<AgentSettlement>(settlementsData);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -69,99 +76,99 @@ export const AgentSettlementScreen: React.FC = () => {
   const renderSettlement = (item: AgentSettlement) => (
     <ListItemWithAction
       title={formatDate(item.settlementDate)}
-      subtitle={item.markedAt ? `تم التحديد: ${formatDate(item.markedAt)}` : 'في انتظار التحديد'}
+      subtitle={item.markedAt ? `التاريخ: ${formatDate(item.markedAt)}` : 'في انتظار التحديد'}
       icon="📊"
       status={{
         label: getStatusLabel(item.status),
         color: getStatusColor(item.status),
       }}
-      rightContent={
+      rightComponent={
         <StatusBadge
-          label={formatCurrency(item.amount, item.currency)}
+          label={formatCurrency(item.amount, item.currency, true)}
           color={colors.secondary}
         />
       }
     />
   );
 
+  if (isLoadingSummary && isLoadingSettlements && !summary && settlements.length === 0) {
+    return <LoadingSpinner fullScreen />;
+  }
+
   return (
-    <ScreenContainer
-      scrollable
-      scrollViewProps={{
-        refreshControl: (
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        ),
-        contentContainerStyle: styles.content,
-      }}
-    >
+    <ScreenContainer>
       <PageHeader
         title="التسويات"
         subtitle="عرض تسوياتك ورصيدك الحالي"
       />
 
-      <View style={styles.statsGrid}>
-        <StatCard
-          icon="💰"
-          title="الرصيد الحالي"
-          value={summary?.currentBalance || 0}
-          label="دولار"
-          variant="success"
-          style={styles.statCard}
-        />
-        <StatCard
-          icon="⏳"
-          title="تسويات معلقة"
-          value={summary?.pendingSettlements || 0}
-          label="تسوية"
-          variant="warning"
-          style={styles.statCard}
-        />
-        <StatCard
-          icon="📊"
-          title="إجمالي التسويات"
-          value={summary?.totalSettlements || 0}
-          label="تسوية"
-          variant="default"
-          style={styles.statCard}
-        />
-      </View>
+      <ListContainer
+        data={settlements}
+        renderItem={({ item }) => renderSettlement(item)}
+        keyExtractor={(item) => item._id}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        ListHeaderComponent={
+          <>
+            <View style={styles.statsGrid}>
+              <StatCard
+                icon="💰"
+                title="الرصيد الحالي"
+                value={formatCurrency(summary?.currentBalance || 0, 'USD', true)}
+                label="دولار"
+                variant="success"
+                style={styles.statCard}
+              />
+              <StatCard
+                icon="⏳"
+                title="تسويات معلقة"
+                value={summary?.pendingSettlements || 0}
+                label="تسوية"
+                variant="warning"
+                style={styles.statCard}
+              />
+              <StatCard
+                icon="📊"
+                title="إجمالي التسويات"
+                value={summary?.totalSettlements || 0}
+                label="تسوية"
+                variant="default"
+                style={styles.statCard}
+              />
+            </View>
 
-      {summary?.lastSettlementDate && (
-        <InfoCard
-          label="تاريخ آخر تسوية"
-          value={formatDate(summary.lastSettlementDate)}
-          icon="📅"
-          style={styles.infoCard}
-        />
-      )}
-
-      <View style={styles.settlementsSection}>
-        <ListPageTemplate
-          title="سجل التسويات"
-          subtitle="جميع التسويات المسجلة"
-          data={settlements}
-          renderItem={renderSettlement}
-          keyExtractor={(item) => item._id}
-          showHeader={false}
-          emptyIcon="📊"
-          emptyTitle="لا توجد تسويات"
-          emptyMessage="لا توجد تسويات مسجلة حتى الآن"
-        />
-      </View>
+            {summary?.lastSettlementDate && (
+              <InfoCard
+                label="تاريخ آخر تسوية"
+                value={formatDate(summary.lastSettlementDate)}
+                style={styles.infoCard}
+              />
+            )}
+          </>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <EmptyState
+              icon="📊"
+              title="لا توجد تسويات"
+              message="لا توجد تسويات مسجلة حتى الآن"
+            />
+          </View>
+        }
+        contentContainerStyle={styles.listContent}
+      />
     </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-  },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.md,
     marginTop: spacing.lg,
     marginBottom: spacing.lg,
+    paddingHorizontal: spacing.base,
   },
   statCard: {
     width: '48%',
@@ -169,9 +176,13 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     marginBottom: spacing.lg,
+    marginHorizontal: spacing.base,
   },
-  settlementsSection: {
-    marginTop: spacing.lg,
+  listContent: {
+    paddingBottom: spacing.xl,
+  },
+  emptyContainer: {
+    paddingVertical: spacing.xl,
   },
 });
 

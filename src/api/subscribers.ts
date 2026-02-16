@@ -24,7 +24,13 @@ export interface Subscriber {
   section?: {
     _id: string;
     name: string;
+    tower?: string | {
+      _id: string;
+      name: string;
+    };
   };
+  ipAddress?: string;
+  router?: string;
   status: 'paid' | 'unpaid' | 'overdue';
   nextPaymentDate?: string;
   whatsappReminder: boolean;
@@ -36,6 +42,14 @@ export interface Subscriber {
  */
 export const getSubscribers = async (page: number = 1): Promise<ApiResponse<Subscriber[]>> => {
   const response = await client.get<ApiResponse<Subscriber[]>>(`/subscribers?page=${page}`);
+  return response.data;
+};
+
+/**
+ * Get subscribers by area
+ */
+export const getSubscribersByArea = async (areaId: string, page: number = 1): Promise<ApiResponse<Subscriber[]>> => {
+  const response = await client.get<ApiResponse<Subscriber[]>>(`/subscribers/area/${areaId}?page=${page}`);
   return response.data;
 };
 
@@ -55,10 +69,11 @@ export const createSubscriber = async (data: {
   phone: string;
   plan: string;
   agent: string;
-  area?: string;
-  section?: string;
-  isFirstMonthFree?: boolean;
+  section: string;
+  freeMonthUsed: boolean;
   paidMonths?: number;
+  ipAddress?: string;
+  router?: string;
 }): Promise<ApiResponse<Subscriber>> => {
   const response = await client.post<ApiResponse<Subscriber>>('/subscribers', data);
   return response.data;

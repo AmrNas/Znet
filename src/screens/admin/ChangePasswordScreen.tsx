@@ -6,11 +6,11 @@ import { View, StyleSheet, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
 } from '../../components';
 import { spacing } from '../../theme';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const ChangePasswordScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -54,15 +54,10 @@ export const ChangePasswordScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="تغيير كلمة المرور"
-        subtitle="قم بتحديث كلمة المرور الحالية"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="كلمة المرور الحالية *"
           value={currentPassword}
@@ -104,22 +99,12 @@ export const ChangePasswordScreen: React.FC = () => {
           title="تغيير كلمة المرور"
           onPress={handleSubmit}
           variant="primary"
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 

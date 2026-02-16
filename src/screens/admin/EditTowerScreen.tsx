@@ -7,7 +7,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
   LoadingSpinner,
@@ -16,6 +15,8 @@ import {
 } from '../../components';
 import { getTower, updateTower, addSectionToTower, Tower } from '../../api/towers';
 import { spacing } from '../../theme';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const EditTowerScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -28,6 +29,10 @@ export const EditTowerScreen: React.FC = () => {
   const [sectionName, setSectionName] = useState('');
   const [sectionCapacity, setSectionCapacity] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  
+  // Store original values to compare changes
+  const [originalName, setOriginalName] = useState('');
+  const [originalCapacity, setOriginalCapacity] = useState('');
 
   const { data: towerData, isLoading } = useQuery({
     queryKey: ['tower', towerId],
@@ -39,8 +44,15 @@ export const EditTowerScreen: React.FC = () => {
 
   useEffect(() => {
     if (tower) {
-      setName(tower.name);
-      setCapacity(tower.capacity?.toString() || '');
+      const towerName = tower.name || '';
+      const towerCapacity = tower.capacity?.toString() || '';
+      
+      setName(towerName);
+      setCapacity(towerCapacity);
+      
+      // Store original values
+      setOriginalName(towerName);
+      setOriginalCapacity(towerCapacity);
     }
   }, [tower]);
 
@@ -53,7 +65,15 @@ export const EditTowerScreen: React.FC = () => {
       Alert.alert('نجح', 'تم تحديث البرج بنجاح');
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل تحديث البرج');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -68,7 +88,20 @@ export const EditTowerScreen: React.FC = () => {
       setSectionCapacity('');
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إضافة القسم');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        if (validationErrors.name) {
+          Alert.alert(getErrorTitle(error), validationErrors.name);
+        } else if (validationErrors.capacity) {
+          Alert.alert(getErrorTitle(error), validationErrors.capacity);
+        } else {
+          const errorMessage = getErrorMessage(error);
+          Alert.alert(getErrorTitle(error), errorMessage);
+        }
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -99,10 +132,28 @@ export const EditTowerScreen: React.FC = () => {
       return;
     }
 
-    updateMutation.mutate({
-      name: name.trim(),
-      capacity: capacity ? parseInt(capacity) : undefined,
-    });
+    // Build update data with only changed fields
+    const updateData: any = {};
+    
+    const trimmedName = name.trim();
+    const parsedCapacity = capacity ? parseInt(capacity) : undefined;
+    const originalCapacityNum = originalCapacity ? parseInt(originalCapacity) : undefined;
+    
+    if (trimmedName !== originalName) {
+      updateData.name = trimmedName;
+    }
+    
+    if (parsedCapacity !== originalCapacityNum) {
+      updateData.capacity = parsedCapacity;
+    }
+
+    // Only submit if there are changes
+    if (Object.keys(updateData).length === 0) {
+      Alert.alert('ملاحظة', 'لم يتم تغيير أي بيانات');
+      return;
+    }
+
+    updateMutation.mutate(updateData);
   };
 
   const handleAddSection = () => {
@@ -125,15 +176,10 @@ export const EditTowerScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="تعديل البرج"
-        subtitle="تعديل بيانات البرج وإدارة الأقسام"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <SectionHeader title="بيانات البرج" />
         <Input
           label="اسم البرج *"
@@ -163,10 +209,11 @@ export const EditTowerScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={updateMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
 
-        <SectionHeader title="الأقسام" style={styles.sectionHeader} />
+        <View style={screenStyles.section}>
+          <SectionHeader title="الأقسام" />
         {tower?.sections && tower.sections.length > 0 && (
           <View style={styles.sectionsList}>
             {tower.sections.map((section) => (
@@ -181,7 +228,10 @@ export const EditTowerScreen: React.FC = () => {
           </View>
         )}
 
-        <SectionHeader title="إضافة قسم جديد" style={styles.sectionHeader} />
+        </View>
+
+        <View style={screenStyles.section}>
+          <SectionHeader title="إضافة قسم جديد" />
         <Input
           label="اسم القسم *"
           value={sectionName}
@@ -202,35 +252,20 @@ export const EditTowerScreen: React.FC = () => {
           onPress={handleAddSection}
           variant="secondary"
           loading={addSectionMutation.isPending}
-          style={styles.addSectionButton}
+          style={screenStyles.submitButton}
         />
+        </View>
       </View>
     </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-  sectionHeader: {
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
   sectionsList: {
     marginBottom: spacing.lg,
   },
   sectionCard: {
     marginBottom: spacing.sm,
-  },
-  addSectionButton: {
-    marginTop: spacing.md,
   },
 });
 

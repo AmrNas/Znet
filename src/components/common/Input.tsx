@@ -13,6 +13,7 @@ import { Text } from './Text';
 import { colors } from '../../theme/colors';
 import { spacing, borderRadius } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
+import { getShadow } from '../../theme/shadows';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -65,67 +66,62 @@ export const Input: React.FC<InputProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.base,         // 16px
   },
   label: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: typography.fontWeight.medium,
+    fontSize: 13,
     fontFamily: typography.fontFamily.medium,
-    color: colors.primary,
-    marginBottom: spacing.sm,
+    color: colors.text,
+    lineHeight: 18,
+    marginBottom: spacing.sm,           // 8px
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.cardBackground,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1.5,
+    backgroundColor: colors.gray50,
+    borderRadius: borderRadius.base,    // 12px
+    borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-    minHeight: 52,
-    shadowColor: colors.shadowLight,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    paddingHorizontal: spacing.base,    // 16px
+    minHeight: 48,
   },
   inputContainerFocused: {
-    backgroundColor: colors.light,
+    backgroundColor: colors.white,
     borderColor: colors.secondary,
-    borderWidth: 2,
-    shadowColor: colors.secondary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
+    borderWidth: 1.5,
   },
   inputContainerError: {
     borderColor: colors.error,
+    borderWidth: 1.5,
+    backgroundColor: colors.errorBg,
   },
   input: {
     flex: 1,
-    fontSize: typography.fontSize.lg,
+    fontSize: 14,
     fontFamily: typography.fontFamily.regular,
     color: colors.text,
+    lineHeight: 20,
     textAlign: 'right', // RTL support
   },
   leftIcon: {
-    marginRight: spacing.sm,
+    marginEnd: spacing.sm,              // 8px
   },
   rightIcon: {
-    marginLeft: spacing.sm,
+    marginStart: spacing.sm,            // 8px
   },
   descriptionText: {
-    fontSize: typography.fontSize.sm,
+    fontSize: 12,
     fontFamily: typography.fontFamily.regular,
     color: colors.textSecondary,
-    marginTop: spacing.xs,
+    lineHeight: 16,
+    marginTop: spacing.xs,              // 4px
   },
   errorText: {
-    fontSize: typography.fontSize.sm,
+    fontSize: 12,
     fontFamily: typography.fontFamily.regular,
     color: colors.error,
-    marginTop: spacing.xs,
+    lineHeight: 16,
+    marginTop: spacing.xs,              // 4px
   },
 });
 

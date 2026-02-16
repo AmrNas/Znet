@@ -2,17 +2,19 @@
  * Add Accountant Screen - Unified with reusable components
  */
 import React, { useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
+  Text,
 } from '../../components';
 import { createAccountant } from '../../api/admin';
 import { spacing } from '../../theme';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const AddAccountantScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -20,8 +22,8 @@ export const AddAccountantScreen: React.FC = () => {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const createMutation = useMutation({
@@ -33,7 +35,15 @@ export const AddAccountantScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إضافة المحاسب');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -49,9 +59,6 @@ export const AddAccountantScreen: React.FC = () => {
     if (!password.trim() || password.length < 6) {
       newErrors.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = 'يرجى إدخال بريد إلكتروني صحيح';
-    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -66,7 +73,6 @@ export const AddAccountantScreen: React.FC = () => {
       name: name.trim(),
       phone: phone.trim(),
       password: password.trim(),
-      email: email.trim() || undefined,
     });
   };
 
@@ -75,15 +81,10 @@ export const AddAccountantScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="إضافة محاسب جديد"
-        subtitle="أدخل بيانات المحاسب الجديد"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="الاسم *"
           value={name}
@@ -108,19 +109,6 @@ export const AddAccountantScreen: React.FC = () => {
         />
 
         <Input
-          label="البريد الإلكتروني"
-          value={email}
-          onChangeText={(text) => {
-            setEmail(text);
-            if (errors.email) setErrors({ ...errors, email: '' });
-          }}
-          placeholder="example@email.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          error={errors.email}
-        />
-
-        <Input
           label="كلمة المرور *"
           value={password}
           onChangeText={(text) => {
@@ -128,9 +116,20 @@ export const AddAccountantScreen: React.FC = () => {
             if (errors.password) setErrors({ ...errors, password: '' });
           }}
           placeholder="أدخل كلمة المرور"
-          secureTextEntry
+          secureTextEntry={!showPassword}
           error={errors.password}
           description="يجب أن تكون 6 أحرف على الأقل"
+          rightIcon={
+            <TouchableOpacity
+              onPress={() => setShowPassword(!showPassword)}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.eyeIcon}>
+                {showPassword ? '👁' : '👁'}
+              </Text>
+            </TouchableOpacity>
+          }
         />
 
         <Button
@@ -138,7 +137,7 @@ export const AddAccountantScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={createMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
@@ -146,14 +145,9 @@ export const AddAccountantScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
+  eyeIcon: {
+    fontSize: 18,
+    opacity: 0.6,
   },
 });
 

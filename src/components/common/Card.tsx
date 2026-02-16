@@ -1,5 +1,5 @@
 /**
- * Modern Card Component - Based on Template Design
+ * Modern Card Component - Professional Design
  */
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
@@ -8,6 +8,7 @@ import { Text } from './Text';
 import { colors } from '../../theme/colors';
 import { spacing, borderRadius } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
+import { getShadow } from '../../theme/shadows';
 
 interface CardProps {
   children: React.ReactNode;
@@ -16,34 +17,35 @@ interface CardProps {
   icon?: React.ReactNode;
   title?: string;
   subtitle?: string;
+  noPadding?: boolean;
 }
 
 export const Card: React.FC<CardProps> = ({
   children,
   style,
-  withGradient = true,
+  withGradient = false,
   icon,
   title,
   subtitle,
+  noPadding = false,
 }) => {
   const cardContent = (
-    <View style={styles.content}>
+    <View style={[styles.content, noPadding && styles.noPadding]}>
       {(icon || title || subtitle) && (
         <View style={styles.header}>
           {icon && (
-            <LinearGradient
-              colors={colors.secondaryGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.iconContainer}
-            >
+            <View style={styles.iconContainer}>
               {icon}
-            </LinearGradient>
+            </View>
           )}
           {(title || subtitle) && (
             <View style={styles.headerText}>
-              {title && <Text variant="bold" style={styles.title}>{title}</Text>}
-              {subtitle && <Text variant="regular" style={styles.subtitle}>{subtitle}</Text>}
+              {title && (
+                <Text variant="bold" style={styles.title}>{title}</Text>
+              )}
+              {subtitle && (
+                <Text variant="regular" style={styles.subtitle}>{subtitle}</Text>
+              )}
             </View>
           )}
         </View>
@@ -54,70 +56,69 @@ export const Card: React.FC<CardProps> = ({
 
   if (withGradient) {
     return (
-      <LinearGradient
-        colors={colors.cardGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.card, style]}
-      >
-        {cardContent}
-      </LinearGradient>
+      <View style={[styles.cardWrapper, style]}>
+        <LinearGradient
+          colors={['rgba(255, 255, 255, 0.95)', 'rgba(248, 250, 252, 0.9)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.card}
+        >
+          {cardContent}
+        </LinearGradient>
+      </View>
     );
   }
 
   return (
-    <View style={[styles.card, styles.cardSolid, style]}>
+    <View style={[styles.cardWrapper, styles.card, style]}>
       {cardContent}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  cardWrapper: {
+    borderRadius: borderRadius.base,    // 12px
+    ...getShadow('sm'),
+  },
   card: {
-    borderRadius: 16,
-    padding: spacing.xl,
-    borderWidth: 1,
-    borderColor: 'rgba(41, 149, 188, 0.1)',
-    shadowColor: colors.shadowMedium,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)', // Semi-transparent white to blend with gradient
+    borderRadius: borderRadius.base,    // 12px
+    padding: spacing.base,              // 16px
   },
-  cardSolid: {
-    backgroundColor: colors.light,
-  },
-  content: {
-    flex: 1,
+  content: {},
+  noPadding: {
+    margin: -spacing.base,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,           // 12px
   },
   iconContainer: {
     width: 40,
     height: 40,
-    borderRadius: borderRadius.lg,
+    borderRadius: borderRadius.sm,      // 8px
+    backgroundColor: colors.secondary + '15',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.md,
-    overflow: 'hidden',
+    marginEnd: spacing.md,              // 12px
   },
   headerText: {
     flex: 1,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    fontFamily: typography.fontFamily.medium,
-    color: colors.primary,
-    marginBottom: 2,
+    fontSize: 15,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.text,
+    lineHeight: 22,
+    marginBottom: spacing.xxs,          // 2px
   },
   subtitle: {
     fontSize: 13,
     fontFamily: typography.fontFamily.regular,
-    color: colors.secondary,
+    color: colors.textSecondary,
+    lineHeight: 18,
   },
 });
 

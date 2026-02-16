@@ -5,6 +5,8 @@
 import React, { useEffect, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { CommonActions } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../common/Text';
 import { colors } from '../../theme/colors';
 import { spacing, borderRadius } from '../../theme/spacing';
@@ -15,15 +17,16 @@ export const CustomTabBar: React.FC<BottomTabBarProps> = ({
   descriptors,
   navigation,
 }) => {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
       <View style={styles.tabBar}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
-          const label =
-            options.tabBarLabel !== undefined
-              ? options.tabBarLabel
-              : options.title !== undefined
+          const label = typeof options.tabBarLabel === 'string'
+            ? options.tabBarLabel
+            : typeof options.title === 'string'
               ? options.title
               : route.name;
 
@@ -36,7 +39,27 @@ export const CustomTabBar: React.FC<BottomTabBarProps> = ({
               canPreventDefault: true,
             });
 
-            if (!isFocused && !event.defaultPrevented) {
+            if (route.name === 'Menu') {
+              // Always navigate to MenuMain when Menu tab is pressed (even if already focused)
+              if (!event.defaultPrevented) {
+                navigation.navigate('Menu', { screen: 'MenuMain' });
+              }
+            } else if (route.name === 'Payments') {
+              // Always navigate to PaymentList when Payments tab is pressed
+              if (!event.defaultPrevented) {
+                navigation.navigate('Payments', { screen: 'PaymentList' });
+              }
+            } else if (route.name === 'Export') {
+              // Always navigate to ExportMain when Export tab is pressed
+              if (!event.defaultPrevented) {
+                navigation.navigate('Export', { screen: 'ExportMain' });
+              }
+            } else if (route.name === 'Settings') {
+              // Always navigate to SettingsMain when Settings tab is pressed
+              if (!event.defaultPrevented) {
+                navigation.navigate('Settings', { screen: 'SettingsMain' });
+              }
+            } else if (!isFocused && !event.defaultPrevented) {
               navigation.navigate(route.name);
             }
           };
@@ -58,7 +81,7 @@ export const CustomTabBar: React.FC<BottomTabBarProps> = ({
               route={route}
               isFocused={isFocused}
               icon={icon}
-              label={label}
+              label={label.toString()}
               onPress={onPress}
               onLongPress={onLongPress}
               accessibilityRole="button"
@@ -75,17 +98,16 @@ export const CustomTabBar: React.FC<BottomTabBarProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.light,
+    backgroundColor: colors.white,
     borderTopWidth: 1,
-    borderTopColor: colors.accent,
-    paddingBottom: Platform.OS === 'ios' ? spacing.md : spacing.sm,
+    borderTopColor: colors.border,
     paddingTop: spacing.sm,
     ...Platform.select({
       ios: {
-        shadowColor: colors.shadowLight,
+        shadowColor: colors.primary,
         shadowOffset: { width: 0, height: -2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
       },
       android: {
         elevation: 8,
@@ -96,18 +118,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.sm,
-    borderRadius: borderRadius.md,
-    marginHorizontal: spacing.xs,
+    borderRadius: borderRadius.sm,
+    marginHorizontal: 2,
   },
   tabFocused: {
-    backgroundColor: colors.secondary + '15',
+    backgroundColor: colors.secondary + '12',
   },
   tabContent: {
     alignItems: 'center',
@@ -115,21 +137,21 @@ const styles = StyleSheet.create({
   },
   iconContainer: {
     marginBottom: spacing.xs,
-    opacity: 0.6,
+    opacity: 0.5,
   },
   iconContainerFocused: {
     opacity: 1,
   },
   label: {
-    fontSize: typography.fontSize.xs,
+    fontSize: 10,
     fontFamily: typography.fontFamily.regular,
-    color: colors.textLight,
+    color: colors.textSecondary,
     textAlign: 'center',
+    lineHeight: 14,
   },
   labelFocused: {
     fontFamily: typography.fontFamily.medium,
     color: colors.secondary,
-    fontWeight: typography.fontWeight.medium,
   },
 });
 

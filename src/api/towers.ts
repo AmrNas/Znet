@@ -8,7 +8,16 @@ export interface Section {
   _id: string;
   name: string;
   capacity?: number;
-  tower: string;
+  tower: string | {
+    _id: string;
+    name: string;
+    capacity?: number;
+    area?: {
+      _id: string;
+      name: string;
+      day?: number;
+    };
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -31,7 +40,7 @@ export interface Tower {
  * Note: API has typo "towres" instead of "towers"
  */
 export const getTowers = async (page: number = 1): Promise<ApiResponse<Tower[]>> => {
-  const response = await client.get<ApiResponse<Tower[]>>(`/admin/towres?page=${page}`);
+  const response = await client.get<ApiResponse<Tower[]>>(`/admin/towers?page=${page}`);
   return response.data;
 };
 
@@ -39,7 +48,7 @@ export const getTowers = async (page: number = 1): Promise<ApiResponse<Tower[]>>
  * Get tower by ID
  */
 export const getTower = async (id: string): Promise<ApiResponse<Tower>> => {
-  const response = await client.get<ApiResponse<Tower>>(`/admin/towres/${id}`);
+  const response = await client.get<ApiResponse<Tower>>(`/admin/towers/${id}`);
   return response.data;
 };
 
@@ -48,6 +57,7 @@ export const getTower = async (id: string): Promise<ApiResponse<Tower>> => {
  */
 export const createTower = async (data: {
   name: string;
+  area: string;
   capacity?: number;
 }): Promise<ApiResponse<Tower>> => {
   const response = await client.post<ApiResponse<Tower>>('/admin/towers', data);
@@ -70,10 +80,10 @@ export const updateTower = async (
  */
 export const addSectionToTower = async (
   towerId: string,
-  sectionData: { name: string; capacity?: number }
+  sectionData: { name: string; capacity: number }
 ): Promise<ApiResponse<Tower>> => {
   const response = await client.put<ApiResponse<Tower>>(
-    `/admin/towers/${towerId}/section`,
+    `/admin/towers/${towerId}/sections`,
     sectionData
   );
   return response.data;

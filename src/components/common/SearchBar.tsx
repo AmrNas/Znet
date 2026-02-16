@@ -8,43 +8,32 @@ import { Input } from './Input';
 import { colors, spacing } from '../../theme';
 
 interface SearchBarProps {
-  value: string;
-  onChangeText: (text: string) => void;
+  value?: string;
+  onChangeText?: (text: string) => void;
   placeholder?: string;
-  onFilterPress?: () => void;
-  showFilter?: boolean;
 }
 
 const SearchBarComponent: React.FC<SearchBarProps> = ({
-  value,
+  value = '',
   onChangeText,
   placeholder = 'البحث...',
-  onFilterPress,
-  showFilter = false,
 }) => {
-  const handleFilterPress = useCallback(() => {
-    onFilterPress?.();
-  }, [onFilterPress]);
-
   const rightIcon = useMemo(() => (
     <Text style={styles.searchIcon}>🔍</Text>
   ), []);
 
   return (
     <View style={styles.container}>
-      <View style={styles.searchContainer}>
-        <Input
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          style={styles.input}
-          rightIcon={rightIcon}
-        />
-      </View>
-      {showFilter && onFilterPress && (
-        <TouchableOpacity style={styles.filterButton} onPress={handleFilterPress}>
-          <Text style={styles.filterIcon}>⚙️</Text>
-        </TouchableOpacity>
+      {onChangeText && (
+        <View style={styles.searchContainer}>
+          <Input
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            style={styles.input}
+            rightIcon={rightIcon}
+          />
+        </View>
       )}
     </View>
   );
@@ -67,17 +56,6 @@ const styles = StyleSheet.create({
   },
   searchIcon: {
     fontSize: 18,
-  },
-  filterButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: colors.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterIcon: {
-    fontSize: 20,
   },
 });
 

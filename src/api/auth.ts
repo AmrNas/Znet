@@ -14,6 +14,15 @@ export interface User {
   phone: string;
   role: 'admin' | 'agent' | 'accountant';
   email?: string;
+  // Agent-specific fields
+  currentBalance?: number;
+  commissionRate?: number;
+  totalCollected?: number;
+  canViewTowers?: boolean;
+  score?: number;
+  // Accountant-specific fields
+  canHandleExchangeRate?: boolean;
+  canMakeReset?: boolean;
 }
 
 export interface LoginResponse {
@@ -39,8 +48,22 @@ export interface ApiResponse<T> {
  * Login
  */
 export const login = async (credentials: LoginRequest): Promise<LoginResponse> => {
-  const response = await client.post<LoginResponse>('/auth/login', credentials);
-  return response.data;
+  // console.log('🔵 Login attempt with phone:', credentials.phone);
+  // console.log('🔵 API Base URL:', process.env.EXPO_PUBLIC_API_URL || 'http://45.9.61.216/api/v1');
+
+  try {
+    const response = await client.post<LoginResponse>('/auth/login', credentials);
+    // console.log('🟢 Login successful');
+    return response.data;
+  } catch (error: any) {
+    console.error('🔴 Login error:', error);
+    console.error('🔴 Error code:', error.code);
+    console.error('🔴 Error message:', error.message);
+    console.error('🔴 Error response:', error.response?.data);
+    console.error('🔴 Error request URL:', error.config?.url);
+    console.error('🔴 Error request baseURL:', error.config?.baseURL);
+    throw error;
+  }
 };
 
 /**
@@ -67,14 +90,8 @@ export const updateProfile = async (data: {
   phone?: string;
   email?: string;
 }): Promise<ApiResponse<User>> => {
-  // Try /auth/me first, if it fails, we'll handle it in the component
-  try {
-    const response = await client.put<ApiResponse<User>>('/auth/me', data);
-    return response.data;
-  } catch (error: any) {
-    // If /auth/me doesn't exist, we might need to use a different endpoint
-    // For now, we'll throw the error and handle it in the component
-    throw error;
-  }
+  // Use /auth/profile endpoint for updating profile
+  const response = await client.put<ApiResponse<User>>('/auth/profile', data);
+  return response.data;
 };
 

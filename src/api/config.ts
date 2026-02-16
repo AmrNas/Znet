@@ -3,15 +3,15 @@
  */
 export const API_CONFIG = {
   BASE_URL: 'http://45.9.61.216/api/v1',
-  TIMEOUT: 10000,
-  
+  TIMEOUT: 60000,
+
   // Admin Credentials (for testing only)
   ADMIN: {
     PHONE: '0981765555',
     PASSWORD: 'superadmin12345@SUPER',
     NAME: 'root',
   },
-  
+
   // Retry settings
   MAX_RETRIES: 3,
   RETRY_DELAY: 1000,

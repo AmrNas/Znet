@@ -2,48 +2,58 @@
  * Send Message Screen - Unified with reusable components
  */
 import React, { useState } from 'react';
-import { View, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, Alert } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
   SelectInput,
-  CheckboxInput,
   LoadingSpinner,
   SectionHeader,
   InfoCard,
+  MultiSelectInput,
 } from '../../components';
 import { sendMessage } from '../../api/messages';
 import { getAgents } from '../../api/admin';
+import { getSubscribers } from '../../api/subscribers';
 import { getAreas } from '../../api/areas';
+import { getTowers } from '../../api/towers';
 import { spacing } from '../../theme';
+import { colors } from '../../theme/colors';
+import { extractArrayData } from '../../utils/apiResponse';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const SendMessageScreen: React.FC = () => {
   const navigation = useNavigation();
   const queryClient = useQueryClient();
 
   const [message, setMessage] = useState('');
-  const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
-  const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
-  const [selectedPaymentStatus, setSelectedPaymentStatus] = useState<string>('');
+  const [messageType, setMessageType] = useState<'all' | 'agents' | 'subscribers' | 'area' | 'towers'>('all');
+  const [selectedArea, setSelectedArea] = useState('');
+  const [selectedTowers, setSelectedTowers] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Fetch data for dropdowns
-  const { data: agentsData, isLoading: agentsLoading } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => getAgents(1),
-  });
-
+  // Fetch areas for area selection
   const { data: areasData, isLoading: areasLoading } = useQuery({
     queryKey: ['areas'],
     queryFn: () => getAreas(1),
+    enabled: messageType === 'area',
   });
 
-  const agents = Array.isArray(agentsData?.data) ? agentsData.data : [];
-  const areas = Array.isArray(areasData?.data) ? areasData.data : [];
+  // Extract areas (handles field selector variations)
+  const areas = extractArrayData(areasData);
+
+  // Fetch towers for towers selection
+  const { data: towersData, isLoading: towersLoading } = useQuery({
+    queryKey: ['towers-all'], // Use a distinct key to fetch all towers for multi-select
+    queryFn: () => getTowers(1),
+    enabled: messageType === 'towers',
+  });
+
+  const towers = extractArrayData(towersData);
 
   const sendMutation = useMutation({
     mutationFn: sendMessage,
@@ -54,7 +64,16 @@ export const SendMessageScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل إرسال الرسالة');
+      console.error('Send message error:', error);
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage || 'حدث خطأ أثناء إرسال الرسالة');
+      }
     },
   });
 
@@ -64,12 +83,11 @@ export const SendMessageScreen: React.FC = () => {
     if (!message.trim()) {
       newErrors.message = 'يرجى إدخال نص الرسالة';
     }
-    if (
-      selectedAgents.length === 0 &&
-      selectedAreas.length === 0 &&
-      !selectedPaymentStatus
-    ) {
-      newErrors.recipients = 'يرجى اختيار المستلمين على الأقل';
+    if (messageType === 'area' && !selectedArea) {
+      newErrors.area = 'يرجى اختيار المنطقة';
+    }
+    if (messageType === 'towers' && selectedTowers.length === 0) {
+      newErrors.towers = 'يرجى اختيار برج واحد على الأقل';
     }
 
     setErrors(newErrors);
@@ -81,33 +99,55 @@ export const SendMessageScreen: React.FC = () => {
       return;
     }
 
-    const recipients: any = {};
-    if (selectedAgents.length > 0) {
-      recipients.agents = selectedAgents;
-    }
-    if (selectedAreas.length > 0) {
-      recipients.areas = selectedAreas;
-    }
-    if (selectedPaymentStatus) {
-      recipients.paymentStatus = selectedPaymentStatus;
-    }
-
-    sendMutation.mutate({
+    // Build payload based on message type
+    const payload: any = {
       message: message.trim(),
-      recipients,
-    });
+      type: messageType,
+    };
+
+    // Only include area if type is 'area' and area is selected
+    if (messageType === 'area') {
+      if (!selectedArea) {
+        Alert.alert('خطأ', 'يرجى اختيار المنطقة');
+        return;
+      }
+      payload.area = selectedArea;
+    }
+
+    // Only include towers if type is 'towers'
+    if (messageType === 'towers') {
+      if (selectedTowers.length === 0) {
+        Alert.alert('خطأ', 'يرجى اختيار برج واحد على الأقل');
+        return;
+      }
+      payload.towers = selectedTowers;
+    }
+
+    console.log('Sending message with payload:', payload);
+    sendMutation.mutate(payload);
   };
 
-  const getPreviewCount = (): number => {
-    // This is a placeholder - in real app, you'd calculate based on filters
-    let count = 0;
-    if (selectedAgents.length > 0) count += selectedAgents.length;
-    if (selectedAreas.length > 0) count += selectedAreas.length;
-    if (selectedPaymentStatus) count += 10; // Placeholder
-    return count || 0;
+  const getRecipientCount = (): string => {
+    switch (messageType) {
+      case 'all':
+        return 'الجميع (وكلاء + مشتركين)';
+      case 'agents':
+        return 'جميع الوكلاء';
+      case 'subscribers':
+        return 'جميع المشتركين';
+      case 'area':
+        const selectedAreaObj = (areas as any[]).find((a: any) => a._id === selectedArea);
+        return selectedAreaObj ? `المنطقة: ${selectedAreaObj.name}` : 'يرجى اختيار المنطقة';
+      case 'towers':
+        return selectedTowers.length > 0 ? `${selectedTowers.length} أبراج مختارة` : 'لم يتم اختيار أبراج';
+      default:
+        return 'غير محدد';
+    }
   };
 
-  if (agentsLoading || areasLoading) {
+  const isLoading = (messageType === 'area' && areasLoading) || (messageType === 'towers' && towersLoading);
+
+  if (isLoading) {
     return <LoadingSpinner fullScreen />;
   }
 
@@ -116,15 +156,10 @@ export const SendMessageScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="إرسال رسالة"
-        subtitle="إرسال رسالة جماعية للمشتركين"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="نص الرسالة *"
           value={message}
@@ -139,121 +174,99 @@ export const SendMessageScreen: React.FC = () => {
           style={styles.messageInput}
         />
 
-        <SectionHeader title="اختيار المستلمين" style={styles.sectionHeader} />
-
-        <View style={styles.recipientsSection}>
-          <SelectInput
-            label="الوكلاء"
-            value=""
-            options={agents
-              .filter((agent) => !selectedAgents.includes(agent._id))
-              .map((agent) => ({
-                label: `${agent.name} - ${agent.phone}`,
-                value: agent._id,
-              }))}
-            placeholder={selectedAgents.length > 0 ? `إضافة وكيل آخر (${selectedAgents.length} مختار)` : "اختر الوكلاء (اختياري)"}
-            onSelect={(value) => {
-              if (!selectedAgents.includes(value)) {
-                setSelectedAgents([...selectedAgents, value]);
-              }
-            }}
-          />
-
-          {selectedAgents.length > 0 && (
-            <View style={styles.selectedItems}>
-              {selectedAgents.map((agentId) => {
-                const agent = agents.find((a) => a._id === agentId);
-                return agent ? (
-                  <View key={agentId} style={styles.selectedItem}>
-                    <InfoCard
-                      label={agent.name}
-                      value={agent.phone}
-                      icon="🤝"
-                      style={styles.selectedCard}
-                    />
-                    <Button
-                      title="×"
-                      onPress={() => {
-                        setSelectedAgents(selectedAgents.filter((id) => id !== agentId));
-                      }}
-                      variant="outline"
-                      style={styles.removeButton}
-                    />
-                  </View>
-                ) : null;
-              })}
-            </View>
-          )}
-
-          <SelectInput
-            label="المناطق"
-            value=""
-            options={areas
-              .filter((area) => !selectedAreas.includes(area._id))
-              .map((area) => ({
-                label: area.name,
-                value: area._id,
-              }))}
-            placeholder={selectedAreas.length > 0 ? `إضافة منطقة أخرى (${selectedAreas.length} مختار)` : "اختر المناطق (اختياري)"}
-            onSelect={(value) => {
-              if (!selectedAreas.includes(value)) {
-                setSelectedAreas([...selectedAreas, value]);
-              }
-            }}
-          />
-
-          {selectedAreas.length > 0 && (
-            <View style={styles.selectedItems}>
-              {selectedAreas.map((areaId) => {
-                const area = areas.find((a) => a._id === areaId);
-                return area ? (
-                  <View key={areaId} style={styles.selectedItem}>
-                    <InfoCard
-                      label={area.name}
-                      value={area.assignedAgent ? area.assignedAgent.name : 'غير مخصص'}
-                      icon="📍"
-                      style={styles.selectedCard}
-                    />
-                    <Button
-                      title="×"
-                      onPress={() => {
-                        setSelectedAreas(selectedAreas.filter((id) => id !== areaId));
-                      }}
-                      variant="outline"
-                      style={styles.removeButton}
-                    />
-                  </View>
-                ) : null;
-              })}
-            </View>
-          )}
-
-          <SelectInput
-            label="حالة الدفع"
-            value={selectedPaymentStatus}
-            options={[
-              { label: 'جميع الحالات', value: '' },
-              { label: 'مدفوع', value: 'paid' },
-              { label: 'غير مدفوع', value: 'unpaid' },
-              { label: 'متأخر', value: 'overdue' },
-            ]}
-            placeholder="اختر حالة الدفع (اختياري)"
-            onSelect={setSelectedPaymentStatus}
-          />
+        <View style={screenStyles.section}>
+          <SectionHeader title="نوع الإرسال" />
         </View>
 
-        {errors.recipients && (
-          <InfoCard
-            label="خطأ"
-            value={errors.recipients}
-            icon="⚠️"
-            style={[styles.errorCard, { borderColor: colors.error }]}
-          />
+        <SelectInput
+          label="اختر نوع الإرسال *"
+          value={messageType}
+          options={[
+            { label: 'الجميع (وكلاء + مشتركين)', value: 'all' },
+            { label: 'جميع الوكلاء', value: 'agents' },
+            { label: 'جميع المشتركين', value: 'subscribers' },
+            { label: 'حسب المنطقة', value: 'area' },
+            { label: 'أبراج محددة (الأبراج)', value: 'towers' },
+          ]}
+          placeholder="اختر نوع الإرسال"
+          onSelect={(value) => {
+            setMessageType(value as any);
+            if (value !== 'area') {
+              setSelectedArea('');
+            }
+            if (value !== 'towers') {
+              setSelectedTowers([]);
+            }
+            setErrors({});
+          }}
+        />
+
+        {messageType === 'area' && (
+          <View style={screenStyles.section}>
+            <SectionHeader title="اختيار المنطقة" />
+
+            <SelectInput
+              label="المنطقة *"
+              value={selectedArea}
+              options={[
+                { label: 'اختر المنطقة', value: '' },
+                ...(Array.isArray(areas) ? (areas as any[]).map((area: any) => ({
+                  label: area.name,
+                  value: area._id,
+                })) : []),
+              ]}
+              placeholder="اختر المنطقة"
+              onSelect={(value) => {
+                setSelectedArea(value);
+                if (errors.area) setErrors({ ...errors, area: '' });
+              }}
+              error={errors.area}
+            />
+
+            {selectedArea && (
+              <InfoCard
+                label="ملاحظة"
+                value="سيتم إرسال الرسالة للوكيل المخصص للمنطقة وجميع المشتركين في أبراج هذه المنطقة"
+                icon="ℹ️"
+                style={styles.infoCard}
+              />
+            )}
+          </View>
+        )}
+
+        {messageType === 'towers' && (
+          <View style={screenStyles.section}>
+            <SectionHeader title="اختيار الأبراج" />
+
+            <MultiSelectInput
+              label="الأبراج (يمكنك اختيار أكثر من واحد) *"
+              values={selectedTowers}
+              options={Array.isArray(towers) ? towers.map((tower: any) => ({
+                label: tower.area?.name ? `${tower.name} (${tower.area.name})` : tower.name,
+                value: tower._id,
+              })) : []}
+              placeholder="اختر الأبراج..."
+              onSelect={(newValues) => {
+                setSelectedTowers(newValues);
+                if (errors.towers) setErrors({ ...errors, towers: '' });
+              }}
+              error={errors.towers}
+            />
+
+            {selectedTowers.length > 0 && (
+              <InfoCard
+                label="ملاحظة"
+                value="سيتم إرسال الرسالة لجميع المشتركين في الأبراج المختارة"
+                icon="ℹ️"
+                style={styles.infoCard}
+              />
+            )}
+          </View>
         )}
 
         <InfoCard
-          label="عدد المستلمين المتوقع"
-          value={`${getPreviewCount()} مستلم`}
+          label="المستلمون"
+          value={getRecipientCount()}
           icon="👥"
           style={styles.previewCard}
         />
@@ -263,7 +276,7 @@ export const SendMessageScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={sendMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
@@ -271,54 +284,16 @@ export const SendMessageScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: spacing.xxxl,
-  },
-  form: {
-    width: '100%',
-    gap: spacing.md,
-  },
   messageInput: {
     minHeight: 120,
     textAlignVertical: 'top',
   },
-  sectionHeader: {
-    marginTop: spacing.xl,
-    marginBottom: spacing.lg,
-  },
-  recipientsSection: {
-    marginBottom: spacing.xl,
-    gap: spacing.md,
-  },
-  selectedItems: {
+  infoCard: {
     marginTop: spacing.lg,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
-  selectedItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  selectedCard: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  removeButton: {
-    minWidth: 40,
-    paddingHorizontal: spacing.sm,
-  },
-  errorCard: {
-    borderWidth: 1,
     marginBottom: spacing.lg,
   },
   previewCard: {
+    marginTop: spacing.xl,
     marginBottom: spacing.xl,
   },
-  submitButton: {
-    marginTop: spacing.xl,
-    marginBottom: spacing.lg,
-  },
 });
-

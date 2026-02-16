@@ -1,7 +1,8 @@
 /**
- * Filter Modal Component
+ * Filter Modal Component with Smooth Animations
+ * مودال الفلترة مع أنيميشنات سلسة
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,8 +10,16 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withSpring,
+  Easing,
+} from 'react-native-reanimated';
 import { Text } from './Text';
 import { SelectInput } from '../forms/SelectInput';
+import { PaginatedSelectInput } from '../forms/PaginatedSelectInput';
 import { CheckboxInput } from '../forms/CheckboxInput';
 import { Button } from './Button';
 import { colors } from '../../theme/colors';
@@ -20,8 +29,11 @@ import { typography } from '../../theme/typography';
 export interface FilterOption {
   key: string;
   label: string;
-  type: 'select' | 'text' | 'checkbox';
+  type: 'select' | 'text' | 'checkbox' | 'paginatedSelect';
   options?: { label: string; value: string }[];
+  fetchFn?: (page: number, search?: string) => Promise<any>;
+  getLabel?: (item: any) => string;
+  getValue?: (item: any) => string;
   value?: any;
 }
 
@@ -42,6 +54,34 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 }) => {
   const [filterValues, setFilterValues] = useState<Record<string, any>>(initialValues);
 
+  // Reanimated values - قيم reanimated
+  const translateY = useSharedValue(600);
+  const opacity = useSharedValue(0);
+
+  // Animate modal when visible changes - أنيميشن المودال عند تغيير الحالة
+  useEffect(() => {
+    if (visible) {
+      opacity.value = withTiming(1, {
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+      });
+      translateY.value = withSpring(0, {
+        damping: 20,
+        stiffness: 90,
+        mass: 1,
+      });
+    } else {
+      opacity.value = withTiming(0, {
+        duration: 250,
+        easing: Easing.in(Easing.cubic),
+      });
+      translateY.value = withTiming(600, {
+        duration: 250,
+        easing: Easing.in(Easing.cubic),
+      });
+    }
+  }, [visible]);
+
   const handleApply = () => {
     onApply(filterValues);
     onClose();
@@ -57,19 +97,31 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     setFilterValues({ ...filterValues, [key]: value });
   };
 
+  // Animated styles - الأنيميشنات المطبقة
+  const overlayStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
+  const contentStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  if (!visible) return null;
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="none"
       onRequestClose={onClose}
     >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View style={styles.content} onStartShouldSetResponder={() => true}>
+      <Animated.View style={[styles.overlay, overlayStyle]}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={onClose}
+        />
+        <Animated.View style={[styles.content, contentStyle]} onStartShouldSetResponder={() => true}>
           <View style={styles.header}>
             <Text variant="bold" style={styles.title}>الفلترة</Text>
             <TouchableOpacity onPress={onClose}>
@@ -86,6 +138,20 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                     label={filter.label}
                     value={filterValues[filter.key] || filter.value}
                     options={filter.options}
+                    onSelect={(value) => updateFilter(filter.key, value)}
+                  />
+                );
+              }
+
+              if (filter.type === 'paginatedSelect' && filter.fetchFn && filter.getLabel && filter.getValue) {
+                return (
+                  <PaginatedSelectInput
+                    key={filter.key}
+                    label={filter.label}
+                    value={filterValues[filter.key] || filter.value}
+                    fetchFn={filter.fetchFn}
+                    getLabel={filter.getLabel}
+                    getValue={filter.getValue}
                     onSelect={(value) => updateFilter(filter.key, value)}
                   />
                 );
@@ -120,8 +186,8 @@ export const FilterModal: React.FC<FilterModalProps> = ({
               style={styles.applyButton}
             />
           </View>
-        </View>
-      </TouchableOpacity>
+        </Animated.View>
+      </Animated.View>
     </Modal>
   );
 };
@@ -133,10 +199,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   content: {
-    backgroundColor: colors.light,
+    backgroundColor: colors.background,
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    maxHeight: '80%',
+    maxHeight: '90%',
+    minHeight: 400,
     paddingBottom: spacing.xl,
   },
   header: {

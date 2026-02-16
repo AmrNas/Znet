@@ -3,79 +3,84 @@
  * Unified with reusable components
  */
 import React, { useState, useMemo, useCallback } from 'react';
-import { StyleSheet } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   LoadingSpinner,
   ListPageTemplate,
   ListItemWithAction,
   StatusBadge,
-  FilterModal,
-  FilterOption,
+  ConfirmationModal,
 } from '../../components';
-import { getSubscribers, Subscriber } from '../../api/subscribers';
-import { searchSubscribers } from '../../api/search';
-import { getAgents } from '../../api/admin';
-import { getPlans } from '../../api/plans';
-import { colors } from '../../theme';
+import { Text } from '../../components/common/Text';
+import { getSubscribers, getSubscribersByArea, deleteSubscriber, Subscriber } from '../../api/subscribers';
+import { getAreas, Area } from '../../api/areas';
+import { colors, spacing, typography } from '../../theme';
 import { useDebounce } from '../../utils/debounce';
+import { extractArrayData, extractPaginationMetadata } from '../../utils/apiResponse';
+import { formatSubscriberSubtitle } from '../../utils/formatters';
+import { getErrorMessage, getErrorTitle } from '../../utils/errorHandler';
+import { Alert } from 'react-native';
 
 export const SubscriberListScreen: React.FC = () => {
   const navigation = useNavigation();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [showFilter, setShowFilter] = useState(false);
-  const [filters, setFilters] = useState<Record<string, any>>({});
-  
-  // Debounce search text
-  const debouncedSearchText = useDebounce(searchText, 500);
-
-  // Fetch agents and plans for filter options
-  const { data: agentsData } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => getAgents(1),
-  });
-
-  const { data: plansData } = useQuery({
-    queryKey: ['plans'],
-    queryFn: () => getPlans(),
-  });
-
-  // Ensure agents and plans are always arrays
-  const agents = Array.isArray(agentsData?.data) ? agentsData.data : [];
-  const plans = Array.isArray(plansData?.data) ? plansData.data : [];
-
-  // Determine if we should use search or regular list
-  const hasActiveFilters = useMemo(() => 
-    debouncedSearchText.trim() || Object.keys(filters).length > 0,
-    [debouncedSearchText, filters]
-  );
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [subscriberToDelete, setSubscriberToDelete] = useState<Subscriber | null>(null);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: hasActiveFilters
-      ? ['search-subscribers', debouncedSearchText, filters]
-      : ['subscribers', page],
-    queryFn: () => {
-      if (hasActiveFilters) {
-        const query: Record<string, any> = { ...filters };
-        if (debouncedSearchText.trim()) {
-          query.name__regex = debouncedSearchText.trim();
-        }
-        return searchSubscribers(query);
-      }
-      return getSubscribers(page);
-    },
-    enabled: !hasActiveFilters || (debouncedSearchText.trim().length > 0 || Object.keys(filters).length > 0),
+    queryKey: ['subscribers', page],
+    queryFn: () => getSubscribers(page),
+    enabled: true,
   });
 
-  const subscribers: Subscriber[] = data?.data || [];
+  // Extract subscribers
+  let subscribers: Subscriber[] = extractArrayData<Subscriber>(data);
+
+  // Extract pagination metadata
+  const pagination = extractPaginationMetadata(data);
+  const totalPages = pagination?.pages || 1;
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteSubscriber(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['subscribers'] });
+      queryClient.invalidateQueries({ queryKey: ['subscribers-by-area'] });
+      queryClient.invalidateQueries({ queryKey: ['search-subscribers'] });
+      setDeleteModalVisible(false);
+      setSubscriberToDelete(null);
+      Alert.alert('نجح', 'تم حذف المشترك بنجاح');
+    },
+    onError: (error: any) => {
+      const errorMessage = getErrorMessage(error);
+      Alert.alert(getErrorTitle(error), errorMessage);
+    },
+  });
 
   const onRefresh = async () => {
     setRefreshing(true);
+    setPage(1);
     await refetch();
     setRefreshing(false);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handleDeletePress = (subscriber: Subscriber, event: any) => {
+    event?.stopPropagation?.();
+    setSubscriberToDelete(subscriber);
+    setDeleteModalVisible(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (subscriberToDelete) {
+      deleteMutation.mutate(subscriberToDelete._id);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -104,113 +109,197 @@ export const SubscriberListScreen: React.FC = () => {
     }
   };
 
-  const renderSubscriber = (item: Subscriber) => (
-    <ListItemWithAction
-      title={item.name}
-      subtitle={`${item.phone} • ${item.plan.name}`}
-      icon="👤"
-      status={{
-        label: getStatusText(item.status),
-        color: getStatusColor(item.status),
-      }}
-      onPress={() => {
-        (navigation as any).navigate('EditSubscriber', { id: item._id });
-      }}
-    />
-  );
+  const renderSubscriber = (item: Subscriber) => {
+    return (
+      <View style={styles.card}>
+        {/* Header: Name and Status */}
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>{item.name}</Text>
+          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) + '15' }]}>
+            <Text style={[styles.statusText, { color: getStatusColor(item.status) }]}>
+              {getStatusText(item.status)}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={(e) => handleDeletePress(item, e)}
+            style={styles.deleteButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={[styles.deleteIcon, { color: colors.error }]}>🗑️</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Divider */}
+        <View style={styles.divider} />
+
+        {/* Details Grid */}
+        <View style={styles.detailsContainer}>
+          <TouchableOpacity
+            onPress={() => (navigation as any).navigate('EditSubscriber', { id: item._id })}
+            activeOpacity={0.7}
+          >
+            {/* Location */}
+            <View style={styles.detailRow}>
+              <Text style={styles.icon}>📍</Text>
+              <Text style={styles.detailText}>
+                {item.section
+                  ? typeof item.section === 'object'
+                    ? item.section.tower && typeof item.section.tower === 'object'
+                      ? `${item.section.tower.name} - ${item.section.name}`
+                      : `قسم: ${item.section.name}`
+                    : 'غير محدد'
+                  : 'غير محدد'}
+              </Text>
+            </View>
+
+            {/* Plan */}
+            <View style={styles.detailRow}>
+              <Text style={styles.icon}>📦</Text>
+              <Text style={styles.detailText}>
+                {item.plan ? item.plan.name : 'لا توجد باقة'}
+              </Text>
+            </View>
+
+            {/* Phone */}
+            <View style={styles.detailRow}>
+              <Text style={styles.icon}>📱</Text>
+              <Text style={styles.detailText}>{item.phone}</Text>
+            </View>
+
+            {/* IP (if exists) */}
+            {item.ipAddress && (
+              <View style={styles.detailRow}>
+                <Text style={styles.icon}>🌐</Text>
+                <Text style={styles.detailText}>{item.ipAddress}</Text>
+              </View>
+            )}
+
+            <View style={{ marginTop: 8 }}>
+              <Text style={styles.editHint}>اضغط للتعديل</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
 
   if (isLoading && subscribers.length === 0) {
     return <LoadingSpinner fullScreen />;
   }
 
-  // Build filter options safely
-  const filterOptions: FilterOption[] = [
-    {
-      key: 'status',
-      label: 'حالة الدفع',
-      type: 'select',
-      options: [
-        { label: 'الكل', value: '' },
-        { label: 'مدفوع', value: 'paid' },
-        { label: 'غير مدفوع', value: 'unpaid' },
-        { label: 'متأخر', value: 'overdue' },
-      ],
-    },
-    {
-      key: 'agent',
-      label: 'الوكيل',
-      type: 'select',
-      options: [
-        { label: 'الكل', value: '' },
-        ...(Array.isArray(agents) ? agents.map((agent) => ({
-          label: agent.name,
-          value: agent._id,
-        })) : []),
-      ],
-    },
-    {
-      key: 'plan',
-      label: 'الباقة',
-      type: 'select',
-      options: [
-        { label: 'الكل', value: '' },
-        ...(Array.isArray(plans) ? plans
-          .filter((p) => p.isActive)
-          .map((plan) => ({
-            label: plan.name,
-            value: plan._id,
-          })) : []),
-      ],
-    },
-  ];
 
-  const handleApplyFilters = (appliedFilters: Record<string, any>) => {
-    // Remove empty values
-    const cleanedFilters: Record<string, any> = {};
-    Object.keys(appliedFilters).forEach((key) => {
-      if (appliedFilters[key] !== '' && appliedFilters[key] !== null && appliedFilters[key] !== undefined) {
-        cleanedFilters[key] = appliedFilters[key];
-      }
-    });
-    setFilters(cleanedFilters);
-  };
 
   return (
     <>
       <ListPageTemplate
         title="المشتركين"
         subtitle="إدارة جميع المشتركين"
-        addButtonTitle="+ إضافة"
         onAddPress={() => {
           (navigation as any).navigate('AddSubscriber');
         }}
         data={subscribers}
         renderItem={renderSubscriber}
         keyExtractor={(item) => item._id}
-        searchValue={searchText}
-        onSearchChange={setSearchText}
-        searchPlaceholder="ابحث بالاسم أو رقم الهاتف..."
-        showFilter
-        onFilterPress={() => setShowFilter(true)}
         refreshing={refreshing}
         onRefresh={onRefresh}
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={handlePageChange}
         emptyIcon="👥"
         emptyTitle="لا يوجد مشتركين"
         emptyMessage="ابدأ بإضافة مشترك جديد"
       />
 
-      <FilterModal
-        visible={showFilter}
-        onClose={() => setShowFilter(false)}
-        onApply={handleApplyFilters}
-        filters={filterOptions}
-        initialValues={filters}
+      <ConfirmationModal
+        visible={deleteModalVisible}
+        onClose={() => {
+          setDeleteModalVisible(false);
+          setSubscriberToDelete(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        title="تأكيد الحذف"
+        message={`هل أنت متأكد من حذف المشترك "${subscriberToDelete?.name}"؟ سيتم حذف جميع البيانات المرتبطة به (الجدول الزمني). لا يمكن التراجع عن هذه العملية.`}
+        confirmText="حذف"
+        cancelText="إلغاء"
+        danger={true}
+        loading={deleteMutation.isPending}
       />
     </>
   );
 };
 
 const styles = StyleSheet.create({
-  // Styles are now handled by unified components
+  card: {
+    backgroundColor: colors.cardBackground,
+    borderRadius: 12,
+    marginBottom: 12,
+    padding: 16,
+    shadowColor: colors.shadows.sm,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.text,
+    flex: 1,
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginHorizontal: 8,
+  },
+  statusText: {
+    fontSize: 12,
+    fontFamily: typography.fontFamily.medium,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginBottom: 12,
+  },
+  detailsContainer: {
+    gap: 8,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  icon: {
+    fontSize: 16,
+    marginRight: 8,
+    width: 24,
+    textAlign: 'center',
+  },
+  detailText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    fontFamily: typography.fontFamily.regular,
+    flex: 1,
+  },
+  editHint: {
+    fontSize: 12,
+    color: colors.primary,
+    fontFamily: typography.fontFamily.medium,
+    textAlign: 'right',
+  },
+  deleteButton: {
+    padding: spacing.xs,
+  },
+  deleteIcon: {
+    fontSize: 18,
+  },
 });
 

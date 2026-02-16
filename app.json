@@ -3,13 +3,14 @@
     "name": "Z Net",
     "slug": "znet-mobile",
     "version": "1.0.0",
+    "runtimeVersion": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#e0dfe5"
+      "backgroundColor": "#ffffff"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -24,7 +25,8 @@
         "INTERNET",
         "ACCESS_NETWORK_STATE"
       ],
-      "supportsRTL": true
+      "supportsRTL": true,
+      "usesCleartextTraffic": true
     },
     "ios": {
       "supportsTablet": true,
@@ -42,8 +44,9 @@
     "extra": {
       "supportsRTL": true,
       "eas": {
-        "projectId": "21efab5f-bb78-4868-a10e-e0326e14396e"
+        "projectId": "ee1854cc-4be8-410e-8602-41455bc77066"
       }
-    }
+    },
+    "owner": "amrvibecoder"
   }
 }

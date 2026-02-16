@@ -7,13 +7,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ScreenContainer,
-  PageHeader,
   Input,
   Button,
   LoadingSpinner,
 } from '../../components';
 import { getPlan, updatePlan, Plan } from '../../api/plans';
 import { spacing } from '../../theme';
+import { getErrorMessage, getErrorTitle, getValidationErrors, isValidationError } from '../../utils/errorHandler';
+import { screenStyles } from '../../styles/screenStyles';
 
 export const EditPlanScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -25,6 +26,11 @@ export const EditPlanScreen: React.FC = () => {
   const [priceUSD, setPriceUSD] = useState('');
   const [description, setDescription] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  
+  // Store original values to compare changes
+  const [originalName, setOriginalName] = useState('');
+  const [originalPriceUSD, setOriginalPriceUSD] = useState('');
+  const [originalDescription, setOriginalDescription] = useState('');
 
   const { data: planData, isLoading } = useQuery({
     queryKey: ['plan', planId],
@@ -32,13 +38,23 @@ export const EditPlanScreen: React.FC = () => {
     enabled: !!planId,
   });
 
-  const plan: Plan | undefined = planData?.data;
+  const planDetails = planData?.data;
+  const plan: Plan | undefined = planDetails?.plan;
 
   useEffect(() => {
     if (plan) {
-      setName(plan.name);
-      setPriceUSD(plan.priceUSD.toString());
-      setDescription(plan.description || '');
+      const planName = plan.name || '';
+      const planPrice = plan.priceUSD.toString();
+      const planDesc = plan.description || '';
+      
+      setName(planName);
+      setPriceUSD(planPrice);
+      setDescription(planDesc);
+      
+      // Store original values
+      setOriginalName(planName);
+      setOriginalPriceUSD(planPrice);
+      setOriginalDescription(planDesc);
     }
   }, [plan]);
 
@@ -53,7 +69,15 @@ export const EditPlanScreen: React.FC = () => {
       ]);
     },
     onError: (error: any) => {
-      Alert.alert('خطأ', error.response?.data?.message || 'فشل تحديث الباقة');
+      if (isValidationError(error)) {
+        const validationErrors = getValidationErrors(error);
+        setErrors(validationErrors);
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      } else {
+        const errorMessage = getErrorMessage(error);
+        Alert.alert(getErrorTitle(error), errorMessage);
+      }
     },
   });
 
@@ -76,11 +100,32 @@ export const EditPlanScreen: React.FC = () => {
       return;
     }
 
-    updateMutation.mutate({
-      name: name.trim(),
-      priceUSD: parseFloat(priceUSD),
-      description: description.trim() || undefined,
-    });
+    // Build update data with only changed fields
+    const updateData: any = {};
+    
+    const trimmedName = name.trim();
+    const parsedPriceUSD = parseFloat(priceUSD);
+    const trimmedDescription = description.trim() || '';
+    
+    if (trimmedName !== originalName) {
+      updateData.name = trimmedName;
+    }
+    
+    if (Math.abs(parsedPriceUSD - parseFloat(originalPriceUSD)) > 0.01) {
+      updateData.priceUSD = parsedPriceUSD;
+    }
+    
+    if (trimmedDescription !== originalDescription) {
+      updateData.description = trimmedDescription || undefined;
+    }
+
+    // Only submit if there are changes
+    if (Object.keys(updateData).length === 0) {
+      Alert.alert('ملاحظة', 'لم يتم تغيير أي بيانات');
+      return;
+    }
+
+    updateMutation.mutate(updateData);
   };
 
   if (isLoading) {
@@ -92,15 +137,10 @@ export const EditPlanScreen: React.FC = () => {
       scrollable
       keyboardAvoiding
       scrollViewProps={{
-        contentContainerStyle: styles.scrollContent,
+        contentContainerStyle: screenStyles.scrollContent,
       }}
     >
-      <PageHeader
-        title="تعديل الباقة"
-        subtitle="تعديل بيانات الباقة"
-      />
-
-      <View style={styles.form}>
+      <View style={screenStyles.form}>
         <Input
           label="اسم الباقة *"
           value={name}
@@ -138,22 +178,12 @@ export const EditPlanScreen: React.FC = () => {
           onPress={handleSubmit}
           variant="primary"
           loading={updateMutation.isPending}
-          style={styles.submitButton}
+          style={screenStyles.submitButton}
         />
       </View>
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: spacing.xl,
-  },
-  form: {
-    width: '100%',
-  },
-  submitButton: {
-    marginTop: spacing.lg,
-  },
-});
+const styles = StyleSheet.create({});
 
